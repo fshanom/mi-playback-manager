@@ -197,4 +197,4 @@ Conclusão: **o clock dá o tempo; a música e a pausa precisam do SysEx do MI P
   `public/editar-luz.js`. O leitor MIDI converte batida em segundo pelo mapa (antes era uma reta na
   região, e a posição desviava em música que muda de BPM).
 - [x] Testado pelo Filipe com o MI Playback novo e o REAPER.
-- [ ] Ideia seguinte: clicar na linha do tempo move o cursor do REAPER (precisa do caminho de volta).
+- [x] Clicar na linha do tempo move o cursor do REAPER, e *Tocar* dá play dali (pela interface web).

@@ -5,7 +5,7 @@ Leva uns 10 minutos. Só precisa de internet para o ReaPack e o ReaImGui (passos
 **Você vai precisar de:**
 
 - REAPER 7 ou mais novo (64 bits), instalado e aberto pelo menos uma vez;
-- o arquivo `mi-playback-manager-v0.3.0.zip` (ou a versão mais nova).
+- o arquivo `mi-playback-manager-v0.4.0.zip` (ou a versão mais nova).
 
 > Já tem o ReaPack e o ReaImGui? Pule direto para o **passo 3**.
 > Na dúvida, siga tudo: o instalador confere e avisa o que falta.

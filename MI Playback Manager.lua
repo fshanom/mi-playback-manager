@@ -1,6 +1,6 @@
 -- @description MI Playback Manager: setlists e disparo do VS ao vivo (Memórias Idôneas)
 -- @author Filipe Shanom
--- @version 0.3.0
+-- @version 0.4.0
 -- @about
 --   Cada região do projeto é uma música. Monta setlists com a ordem do show, mostra a
 --   duração do set, faz loop de região e garante a transição entre as músicas
@@ -61,17 +61,24 @@ local function acompanhar_projeto()
   UI.rolar_para_atual = true
 end
 
--- comandos vindos das ações (MIDI, pedal, atalhos de teclado do REAPER) ------------
+-- comandos vindos das ações (MIDI, pedal, atalhos de teclado do REAPER) e do MI Stage Designer --
 
 local comandos = {
   go = M.go, parar = M.parar, proxima = M.proxima, anterior = M.anterior,
-  loop = M.alternar_loop, inicio = M.inicio, pausa = M.pausar_continuar, comeco = M.do_comeco,
+  loop = M.alternar_loop, inicio = M.inicio, pausa = M.pausar_continuar, pausar = M.pausar, comeco = M.do_comeco,
 }
 
 local function executar(cmd)
   local f = comandos[cmd]
-  if f then f() end
+  if f then return f() end
+  local uid = cmd:match('^selecionar%-(%w+)$')
+  if uid then return M.selecionar_uid(uid) end
+  local onde, item, ms = cmd:match('^(%l+)%-(%w+)%-(%d+)$')
+  if onde == 'ir' or onde == 'tocar' then M.ir(item, tonumber(ms) / 1000, onde == 'tocar') end
 end
+
+-- comando que sobrou de quando a janela estava fechada não pode disparar o show agora
+reaper.DeleteExtState('MI_PLAYBACK', 'cmd', false)
 
 MIDI.carregar()
 

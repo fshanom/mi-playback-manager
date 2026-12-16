@@ -91,12 +91,13 @@ F0 7D 4D 49 01 <JSON> F7
 |---|---|
 | `n` | sequência (cresce sempre; o receptor descarta `n` menor que o último). Parte do relógio do Mac, então continua crescendo quando a janela é reaberta |
 | `v` | versão do setlist (muda a cada edição); diferente da cópia do Stage Designer = esperar o próximo `setlist` |
-| `motivo` | `go`, `play` (play do REAPER), `parou`, `fim` (parou no fim da música), `pausou`, `continuou`, `emenda`, `contigua`, `loop`, `troca` (a atual mudou parada ou por cursor mexido, ou entrou/saiu de `fora`), `proxima` (mudou a próxima, como a atual termina ou `armada`), `setlist`, `batida` |
+| `motivo` | `go`, `play` (play do REAPER), `parou`, `fim` (parou no fim da música), `pausou`, `continuou`, `emenda`, `contigua`, `loop`, `troca` (a atual mudou parada ou por cursor mexido, ou entrou/saiu de `fora`), `proxima` (mudou a próxima, como a atual termina ou `armada`), `cursor` (mexeram no cursor, sem tocar), `setlist`, `batida` |
 | `transporte` | `tocando`, `pausado`, `parado` |
 | `qn`, `seg` | onde o REAPER estava ao mandar (confere o clock; detecta clock desligado) |
 | `atual.fim` | `para`, `segue`, `loop`, `ultima` |
 | `proxima.entrada` | `emenda` (pulo), `contigua` (a timeline segue), `go` (espera o GO); `proxima` = `null` na última. Com `atual.fim` = `loop`, é como ela entra quando o loop for solto |
 | `armada` | o pulo da emenda já foi pedido ao REAPER (últimos 4 s) |
+| `comandos` | versão dos comandos aceitos do Stage Designer (2); sem o campo = MI Playback antigo, não manda nada |
 | `fora` | tocando fora de qualquer música do setlist (passagem de som) |
 
 ### `setlist` — ao mudar (setlist, regiões ou projeto) e a cada 5 s
@@ -169,9 +170,10 @@ São campos a mais na v1: receptor antigo ignora, e sem eles o Stage Designer fi
 
 1. ~~Tamanho máximo de SysEx~~: medido em 16/12/2026 (REAPER 7.66, IAC), 60.000 bytes chegam
    inteiros. Os pedaços de 1000 bytes ficam, com folga.
-2. **Comandos do Stage Designer para o MI Playback** (GO conjunto): fica para a v2. Caminhos:
-   - MIDI num segundo barramento, ligado no REAPER só para *control messages* (conferir se o
-     `MIDI_GetRecentInputEvent` enxerga essa entrada);
-   - OSC do REAPER rodando a ação `MI Playback - GO` (o MI Playback mandaria o ID das ações no `setlist`);
-   - interface web, `SET/EXTSTATE` sob demanda (sem polling). Hoje a porta 8080 não responde nesta máquina.
+2. ~~Comandos do Stage Designer para o MI Playback~~: pela interface web do REAPER,
+   `SET/EXTSTATE/MI_PLAYBACK/cmd/<comando>` (a mesma fila das ações avulsas, lida a cada quadro).
+   Comandos: `go`, `pausar` (só pausa, nunca dispara), `parar`, `comeco`, `anterior`, `proxima` e
+   `selecionar-<uid do item>` (tocando, muda só a próxima), `ir-<uid>-<ms>` (cursor nesse ponto da
+   música; tocando, não faz nada) e `tocar-<uid>-<ms>` (toca dali, mesmo já tocando). O Stage Designer só manda com o
+   `estado` chegando e com `comandos` nele; ao abrir, a janela descarta o que sobrou na fila.
 3. Um mesmo projeto aberto em duas abas do REAPER: o MI Playback só fala da aba ativa (como hoje).

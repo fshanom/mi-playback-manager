@@ -20,6 +20,8 @@ preferências que o show precisa (com backup do `reaper.ini`) e abrem o REAPER r
 `Instalar no REAPER.lua`, que registra as ações, confere as extensões e abre a janela.
 
 Para mandar para outra máquina: `./empacotar.sh` gera `dist/mi-playback-manager-v<versão>.zip`.
+Para levar o show inteiro para outro Mac (os dois apps, luz, telão e projeto), siga o
+**[passo a passo do MI Stage Designer](https://github.com/fshanom/mi-stage-designer#passo-a-passo-o-show-em-outro-mac)**.
 
 **Neste Mac (desenvolvimento)** a extensão roda direto de `~/DEV/mi-playback-manager` (as ações
 já estão registradas daqui): mudar o código já vale da próxima vez que a janela abrir. Não
@@ -139,7 +141,9 @@ Tocando fora de qualquer música do setlist (passagem de som), ele não mexe em 
 O MI Playback manda por MIDI a música atual, a próxima, pausa ou parada e o setlist inteiro, e o
 REAPER manda o clock: a luz segue a música disparada aqui. Sem isso, o Stage Designer usa a
 interface web do REAPER. As músicas são ligadas pelo nome da região: evite duas com o mesmo nome
-(a checagem avisa). Para ligar o MIDI, uma vez só:
+(a checagem avisa). Os botões da tela de show do Stage Designer (play, pausa, parar, do começo,
+anterior, próxima e escolher a música) chegam aqui pela interface web do REAPER, e só com esta
+janela aberta. Para ligar o MIDI, uma vez só:
 
 1. No Mac, *Configuração de Áudio e MIDI → Estúdio MIDI → Driver IAC*: crie a porta **MI Show**.
 2. No REAPER, *Preferences → MIDI Devices*: habilite a **saída** MI Show com *Send clock/SPP* e

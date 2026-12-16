@@ -562,6 +562,61 @@ do
   ok(c.M.tocadas[c.sl.itens[2].uid] == nil, 'a pulada não conta como tocada')
 end
 
+secao('Botões do MI Stage Designer: só pausar e escolher pelo item')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'para' }, { 'Suspiro de Jó', 'para' }, { 'Memórias Idôneas', 'para' } })
+  local uid = function(i) return c.sl.itens[i].uid end
+  c.M.pausar(); c.rodar(0.1)
+  ok(not c.S.tocando, 'PAUSAR parado não dispara o show')
+  c.M.selecionar_uid(uid(2)); c.rodar(0.1)
+  ok(c.atual() == 'Suspiro de Jó' and not c.S.tocando, 'parado: a escolhida fica pronta')
+  c.M.go(); c.rodar(0.5)
+  c.M.selecionar_uid(uid(1))
+  ok(c.atual() == 'Suspiro de Jó' and c.M.idx_proxima() == 1, 'tocando: a escolhida vira a próxima')
+  c.M.selecionar_uid('naoexiste')
+  ok(c.M.idx_proxima() == 1 and c.S.tocando, 'item que não existe mais não muda nada')
+  c.M.pausar(); c.rodar(0.1)
+  ok(c.S.pausado, 'PAUSAR tocando pausa')
+  c.M.pausar(); c.rodar(0.1)
+  ok(c.S.pausado, 'PAUSAR de novo não continua')
+  ok(uid(1):match('^%w+$') ~= nil, 'o uid cabe no endereço do comando')
+end
+
+secao('Linha do tempo do MI Stage Designer: ir e tocar de um ponto')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'Suspiro de Jó', 'para' } })
+  local a, b = c.sl.itens[1].uid, c.sl.itens[2].uid
+  local ini2 = c.M.lista[2].r.ini
+  c.M.ir(a, 30, false); c.rodar(0.1)
+  ok(not c.S.tocando and math.abs(c.S.cursor - 398.5) < 0.1, 'parado: o cursor vai pro ponto')
+  c.M.go(); c.rodar(0.5)
+  ok(c.S.tocando and c.S.pos > 398 and c.S.pos < 400, 'o PLAY toca dali')
+  c.M.ir(b, 10, false); c.rodar(0.1)
+  ok(c.atual() == 'Chuva de Tinta' and c.S.pos < 400, 'tocando, IR não mexe no show')
+  c.M.pausar(); c.rodar(0.1)
+  c.M.ir(a, 60, false); c.rodar(0.2)
+  ok(not c.S.tocando and not c.S.pausado and math.abs(c.S.cursor - 428.5) < 0.1, 'pausado: vai pro ponto e fica parado lá')
+  c.M.ir(b, 12.5, true); c.rodar(0.5)
+  ok(c.S.tocando and c.atual() == 'Suspiro de Jó' and c.S.pos > ini2 + 12 and c.S.pos < ini2 + 14, 'TOCAR troca de música e sai do ponto')
+  ok(next(c.M.tocadas) == nil, 'pular não marca música como tocada')
+  c.M.alternar_loop()
+  c.M.ir(b, 40, true); c.rodar(0.5)
+  ok(c.S.tocando and c.M.loop and c.S.pos > ini2 + 39 and c.S.pos < ini2 + 41, 'TOCAR já tocando pula; o LOOP continua')
+  c.M.alternar_loop()
+  c.ir_para_fim(1); c.rodar(2)
+  ok(not c.S.tocando, 'depois do pulo, o fim da música continua parando')
+  -- pulo nos últimos segundos, com a emenda já armada
+  c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'Suspiro de Jó', 'para' } })
+  c.M.go(); c.rodar(0.2); c.ir_para_fim(2); c.rodar(0.3)
+  ok(c.M.armado_uid ~= nil, 'emenda armada')
+  c.M.ir(c.sl.itens[1].uid, 20, true); c.rodar(3)
+  ok(c.S.tocando and c.atual() == 'Chuva de Tinta' and c.S.pos < 395, 'voltar desarma: não emenda no meio')
+  c.ir_para_fim(2); c.rodar(4)
+  ok(c.S.tocando and c.atual() == 'Suspiro de Jó', 'e no fim emenda normalmente')
+  c.M.ir('naoexiste', 5, true); c.rodar(0.1)
+  ok(c.atual() == 'Suspiro de Jó' and c.S.tocando, 'item que não existe não faz nada')
+end
+
 secao('Setas durante o show mudam a próxima; parado mudam a atual')
 do
   local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' }, { 'O Que Posso Fazer' } })
@@ -862,6 +917,15 @@ do
     c.M.do_comeco(); c.rodar(0.5); r = receber(c)
     ok(r.motivos == 'go' and math.abs(r.estados[1].seg - 368.5) < 0.2, 'DO COMEÇO também: ' .. r.motivos)
   end
+end
+
+secao('MI Show: cursor movido com tudo parado')
+do
+  local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' } }, MS)
+  c.rodar(1.5); receber(c)
+  c.M.ir(c.sl.itens[1].uid, 30, false); c.rodar(0.3)
+  local r = receber(c)
+  ok(r.motivos == 'cursor' and math.abs(r.ultimo.seg - 398.5) < 0.1, 'avisa na hora: ' .. r.motivos)
 end
 
 secao('MI Show: saída ausente, voltando, e região apagada')

@@ -503,6 +503,11 @@ function M.pausar_continuar()
   end
 end
 
+-- Só pausa (botão do MI Stage Designer): se a música acabou nesse instante, não dispara a seguinte.
+function M.pausar()
+  if M.tocando then reaper.OnPauseButton() end
+end
+
 -- O cursor está no meio da música atual (o PLAY vai continuar dali, não do início)?
 function M.vai_continuar()
   local i = M.idx_atual()
@@ -549,6 +554,31 @@ local function sair_da_pausa()
   M.dentro = false
 end
 
+-- Linha do tempo do MI Stage Designer: põe o show num ponto da música (seg a partir do começo dela).
+-- toca = false: só move o cursor, e nunca com o show tocando. toca = true: toca dali na hora.
+function M.ir(uid, seg, toca)
+  if M.tocando and not toca then return end
+  for j, e in ipairs(M.lista) do
+    if e.it.uid == uid then
+      if not e.r then return end
+      if M.tocando then reaper.OnStopButton() else sair_da_pausa() end   -- como no DO COMEÇO
+      M.pausado, M.parada_manual = false, false
+      if M.atual_uid ~= uid then entrar(j, false) end
+      M.fora_do_set, M.fim_do_set = false, false
+      M.armado_uid, M.armado_real = nil, false
+      reaper.SetEditCurPos(math.max(e.r.ini, math.min(e.r.fim - 1, e.r.ini + seg)), true, false)
+      if toca then
+        M.dentro = true
+        M.garantir_transporte()
+        M.dica_tocou = 'go'
+        tocar()
+        if not M.inicio_show then M.inicio_show = os.time() end
+      end
+      return
+    end
+  end
+end
+
 function M.selecionar(j)
   if not M.tocavel(j) then return end
   if M.tocando and not M.fora_do_set then
@@ -557,6 +587,13 @@ function M.selecionar(j)
     sair_da_pausa()
     entrar(j, false)
     posicionar(j)
+  end
+end
+
+-- Pelo item do setlist (a mesma música pode aparecer duas vezes).
+function M.selecionar_uid(uid)
+  for j, e in ipairs(M.lista) do
+    if e.it.uid == uid then M.selecionar(j) return end
   end
 end
 

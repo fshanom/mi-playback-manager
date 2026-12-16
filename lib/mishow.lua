@@ -182,6 +182,8 @@ local function motivo_de(a, b)
     return 'proxima'
   end
   if a.v ~= b.v then return 'setlist' end
+  -- cursor movido com tudo parado: a linha do tempo do Stage Designer vai junto
+  if b.transporte ~= 'tocando' and math.abs(a.pos - b.pos) > 0.002 and reaper.time_precise() - ultimo_estado >= 0.1 then return 'cursor' end
   return nil
 end
 
@@ -200,7 +202,7 @@ local function mandar_estado(b, motivo)
   mandar({
     t = 'estado', n = seq, v = b.v, motivo = motivo, transporte = b.transporte,
     qn = qn(b.pos), seg = arred(b.pos), atual = atual, proxima = prox,
-    armada = b.armada, fora = b.fora,
+    armada = b.armada, fora = b.fora, comandos = 2,
   })
 end
 
