@@ -1,6 +1,6 @@
 -- @description MI Playback Manager: setlists e disparo do VS ao vivo (Memórias Idôneas)
 -- @author Filipe Shanom
--- @version 0.1.0
+-- @version 0.2.0
 -- @about
 --   Cada região do projeto é uma música. Monta setlists com a ordem do show, mostra a
 --   duração do set, faz loop de região e garante a transição entre as músicas
