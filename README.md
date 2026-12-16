@@ -48,10 +48,13 @@ Os setlists ficam **dentro do projeto** (.RPP). Depois de mexer, salve o projeto
   (desde o primeiro GO) e a diferença para o alvo.
 - Clicar numa música: **tocando**, ela vira a próxima (o show não para); **parado**, ela
   vira a atual.
+- O botão grande faz o mesmo que o espaço: **GO** → **PAUSAR** → **CONTINUAR**. A pausa não
+  conta como fim da música: a próxima, o loop e a emenda continuam valendo. Pausar com a
+  emenda já armada e continuar ainda emenda certinho; ligar o LOOP durante a pausa também vale.
 
 | Tecla (janela em foco, tela SHOW) | O que faz |
 |---|---|
-| `Espaço` | GO: toca a música atual do início (ou continua de onde o cursor parou nela) |
+| `Espaço` | Parado: GO (toca a música atual do início, ou de onde o cursor está nela). Tocando: pausa. Pausado: continua exatamente de onde parou |
 | `Esc` | Para na hora |
 | `←` `→` | Parado: muda a música atual. Tocando: muda a próxima |
 | `L` | Liga/solta o loop da música atual |
@@ -62,8 +65,9 @@ não disparar duas vezes). Na tela MONTAR os atalhos do REAPER funcionam normalm
 
 ### Pedal, controlador MIDI, atalhos globais
 
-As ações `MI Playback - GO / Parar / Próxima / Anterior / Loop / Início da música` mandam o
-comando para a janela. No *Actions*, selecione a ação → *Add…* → aperte o pedal/pad para
+As ações `MI Playback - GO / GO, pausa e continua / Parar / Próxima / Anterior / Loop /
+Início da música` mandam o comando para a janela. A `GO` só dispara (nunca pausa), boa para
+o pedal; a `GO, pausa e continua` faz o mesmo que o espaço. No *Actions*, selecione a ação → *Add…* → aperte o pedal/pad para
 aprender a nota MIDI. Funcionam com o REAPER em qualquer janela.
 Se a janela estiver fechada, só o **Parar** funciona (por segurança ele sempre para).
 

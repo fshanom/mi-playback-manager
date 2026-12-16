@@ -236,7 +236,7 @@ local function painel_agora()
   else status = 'PRONTA PARA O GO' end
   local ordem, total = ordem_tocavel(i)
 
-  rotulo(('%s  ·  %s DE %d'):format(status, ordem or '-', total), tocando and C.diag or C.cinza_c)
+  rotulo(('%s  ·  %s DE %d'):format(status, ordem or '-', total), (tocando or M.pausado) and C.diag or C.cinza_c)
   ImGui.SameLine(ctx, 0, 14)
   local modo = M.modo_saida()
   if M.loop then chip('LOOP', true) else chip(descricao_saida(modo), modo == 'segue') end
@@ -244,7 +244,7 @@ local function painel_agora()
   texto(e.it.nome, F.titulo)
 
   -- tempo dentro da música
-  local pos = tocando and M.pos or reaper.GetCursorPosition()
+  local pos = (tocando or M.pausado) and M.pos or reaper.GetCursorPosition()
   local decorrido = 0
   if pos >= r.ini and pos <= r.fim then decorrido = pos - r.ini end
   if M.fim_do_set then decorrido = r.dur end
@@ -302,12 +302,20 @@ local function transporte()
   dica(tocando and 'Muda a próxima música (o show não para).' or 'Volta uma música.  [←]')
   ImGui.SameLine(ctx, 0, esp)
 
-  local pronto = not M.tocando and not M.fim_do_set and M.idx_atual() ~= nil
-  local rot_go = M.tocando and 'TOCANDO###go' or (M.pausado and 'CONTINUAR###go' or 'GO###go')
-  ImGui.BeginDisabled(ctx, M.tocando or M.fim_do_set)
-  if botao(rot_go, w, h, pronto or M.pausado, F.numero) then M.go() end
+  -- botão principal = espaço: GO (parado), PAUSAR (tocando), CONTINUAR (pausado)
+  local pronto = not M.tocando and not M.pausado and not M.fim_do_set and M.idx_atual() ~= nil
+  local rot_go, dica_go
+  if M.tocando then
+    rot_go, dica_go = 'PAUSAR###go', 'Pausa; aperte de novo para continuar de onde parou.  [espaço]'
+  elseif M.pausado then
+    rot_go, dica_go = 'CONTINUAR###go', 'Continua de onde pausou.  [espaço]'
+  else
+    rot_go, dica_go = 'GO###go', 'Toca a música atual do início.  [espaço]'
+  end
+  ImGui.BeginDisabled(ctx, not M.tocando and not M.pausado and M.fim_do_set)
+  if botao(rot_go, w, h, pronto or M.pausado, F.numero) then M.pausar_continuar() end
   ImGui.EndDisabled(ctx)
-  dica('Toca a música atual do início.  [espaço]')
+  dica(dica_go)
   ImGui.SameLine(ctx, 0, esp)
 
   ImGui.BeginDisabled(ctx, not M.tocando and not M.pausado)
@@ -479,7 +487,7 @@ local function tela_show()
   avisos(UI.checagem, true)
   rodape_show()
   ImGui.PushFont(ctx, F.rotulo)
-  ImGui.TextColored(ctx, C.cinza_e, 'ESPAÇO go  ·  ESC parar  ·  ← → escolher  ·  L loop  ·  HOME início da música  ·  clique numa música: tocando, vira a próxima; parado, vira a atual')
+  ImGui.TextColored(ctx, C.cinza_e, 'ESPAÇO go / pausa / continua  ·  ESC parar  ·  ← → escolher  ·  L loop  ·  HOME início da música  ·  clique numa música: tocando, vira a próxima; parado, vira a atual')
   ImGui.PopFont(ctx)
 end
 
@@ -806,7 +814,7 @@ local function teclado()
   if ImGui.IsAnyItemActive(ctx) then return end
   if ImGui.IsPopupOpen(ctx, '', ImGui.PopupFlags_AnyPopup) then return end
   ImGui.SetNextFrameWantCaptureKeyboard(ctx, true)
-  if ImGui.IsKeyPressed(ctx, ImGui.Key_Space, false) then M.go() end
+  if ImGui.IsKeyPressed(ctx, ImGui.Key_Space, false) then M.pausar_continuar() end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_Escape, false) then M.parar() end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_RightArrow, false) then M.proxima() end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_LeftArrow, false) then M.anterior() end

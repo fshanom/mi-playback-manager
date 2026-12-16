@@ -17,6 +17,11 @@ Cada região do projeto é uma música. Família `mi-*`; veja o README para o us
   stop cancela o pendente; `GoToRegion` para região contígua não faz nada (o stop venceria).
 - O script só corrige se o REAPER falhar (plano B com aviso). Se o script morrer, as paradas
   continuam e nenhuma emenda segue para a música errada.
+- **Pausa não é parada** (`GetPlayState` = 2): não chama `ao_parar`. Ao continuar,
+  `ao_comecar(pos, true)` mantém `armado_real` e zera `armado_uid`, para re-pedir o
+  `GoToRegion` (funciona se o REAPER manteve ou descartou o seek na pausa; os dois casos
+  estão nos testes). Conferido no REAPER real: pausa/continua, pausa com emenda armada,
+  LOOP ligado durante a pausa.
 - Fim natural é detectado pela posição estimada (última vista + relógio × playrate), porque
   depois do stop o REAPER devolve o cursor para onde o play começou.
 - Decisões usam `GetPlayPosition2` (bloco em processamento); a tela usa `GetPlayPosition`.

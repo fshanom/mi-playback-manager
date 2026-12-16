@@ -240,7 +240,7 @@ end
 
 -- Com a emenda armada, mudar o fim da música atual para PARA não tem efeito (só parar cancela).
 function M.emenda_travada()
-  return M.tocando and M.armado_real and M.armado_uid ~= M.atual_uid
+  return (M.tocando or M.pausado) and M.armado_real and M.armado_uid ~= M.atual_uid
 end
 
 -- Procura a música do setlist que contém pos (preferindo a atual e as seguintes).
@@ -255,8 +255,15 @@ local function achar(pos)
   return nil
 end
 
-local function ao_comecar(pos)
-  M.armado_uid, M.armado_real = nil, false
+local function ao_comecar(pos, retomando)
+  if retomando then
+    -- saindo da pausa: o seek pendente pode ter sobrevivido ou não. Mantém armado_real
+    -- (trava o PARA) e zera o destino, para o armar() pedir o GoToRegion de novo:
+    -- se ele sobreviveu, a chamada só repete o mesmo destino; se sumiu, re-arma.
+    M.armado_uid = nil
+  else
+    M.armado_uid, M.armado_real = nil, false
+  end
   M.parada_manual = false
   local i = M.idx_atual()
   if i and contem(M.lista[i].r, pos) then
@@ -379,16 +386,27 @@ end
 function M.tick()
   local ps = reaper.GetPlayState()
   local tocando = ps & 1 == 1
+  local estava_pausado = M.pausado
   M.pausado = ps & 2 == 2
   if tocando then
     local pos = reaper.GetPlayPosition2()   -- posição do bloco sendo processado (decisões)
     M.pos = reaper.GetPlayPosition()        -- posição audível (tela)
-    if not M.tocando then ao_comecar(pos) end
+    if not M.tocando then ao_comecar(pos, estava_pausado) end
     tocando_quadro(pos)
     M.ultimo_pos = pos
     M.ultimo_t = reaper.time_precise()
+  elseif M.pausado then
+    -- pausa não é parada: a música, a próxima e a emenda continuam valendo
+    M.pos = reaper.GetPlayPosition()
   else
-    if M.tocando then ao_parar() end
+    if M.tocando then
+      ao_parar()
+    elseif estava_pausado then
+      -- parou a partir da pausa (o stop cancela qualquer seek pendente)
+      M.parada_manual = false
+      M.armado_uid, M.armado_real = nil, false
+      M.dentro = false
+    end
     M.pos = reaper.GetCursorPosition()
   end
   M.tocando = tocando
@@ -417,6 +435,15 @@ end
 function M.parar()
   M.parada_manual = true
   reaper.OnStopButton()
+end
+
+-- Espaço: parado = GO; tocando = pausa; pausado = continua de onde parou.
+function M.pausar_continuar()
+  if M.tocando or M.pausado then
+    reaper.OnPauseButton()
+  else
+    M.go()
+  end
 end
 
 -- Volta o cursor para o início da música atual (parado).
@@ -502,7 +529,7 @@ function M.restante()
   if not i or M.fim_do_set then return 0 end
   local resto, j
   local r = M.lista[i].r
-  if M.tocando and not M.fora_do_set and contem(r, M.pos) then
+  if (M.tocando or M.pausado) and not M.fora_do_set and contem(r, M.pos) then
     resto = math.max(0, r.fim - M.pos)
     j = M.idx_proxima()
     if j then resto = resto + M.pausa_de(M.lista[i].it) end

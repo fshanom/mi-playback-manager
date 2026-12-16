@@ -60,8 +60,14 @@ local function novo_reaper(regioes, opcoes)
     S.tocando, S.pausado, S.pendente = false, false, nil
   end
   function R.OnPauseButton()
-    if S.tocando then S.tocando, S.pausado = false, true
-    elseif S.pausado then S.tocando, S.pausado = true, false end
+    if S.tocando then
+      S.tocando, S.pausado = false, true
+      if opcoes.pausa_limpa_seek then S.pendente = nil end
+      S.log[#S.log + 1] = ('pausa @%.2f'):format(S.pos)
+    elseif S.pausado then
+      S.tocando, S.pausado = true, false
+      S.log[#S.log + 1] = ('continua @%.2f'):format(S.pos)
+    end
   end
   function R.GetSet_LoopTimeRange2(_, set, _, a, b)
     if set then S.ls, S.le = a, b end
@@ -296,6 +302,60 @@ do
   c.rodar(0.5)
   ok(c.S.tocando and c.atual() == 'O Que Posso Fazer', 'ao voltar, o plano B entra na próxima')
   ok(#c.M.avisos == 1, 'e avisa')
+end
+
+secao('Espaço: GO, pausa e continua de onde parou')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'para' }, { 'Suspiro de Jó', 'para' } })
+  c.M.pausar_continuar(); c.rodar(10)
+  ok(c.S.tocando and c.atual() == 'Chuva de Tinta', 'parado: espaço = GO')
+  local pos = c.S.pos
+  c.M.pausar_continuar(); c.rodar(5)
+  ok(c.S.pausado and not c.S.tocando, 'tocando: espaço pausa')
+  ok(math.abs(c.S.pos - pos) < 0.05, 'pausado, a posição não anda')
+  ok(math.abs(c.M.pos - c.S.pos) < 1e-9, 'a tela mostra a posição da pausa')
+  ok(c.atual() == 'Chuva de Tinta' and not c.M.tocadas[c.sl.itens[1].uid], 'pausa não conta como fim da música')
+  c.M.pausar_continuar(); c.rodar(1)
+  ok(c.S.tocando and math.abs(c.S.pos - (pos + 1)) < 0.05, 'espaço de novo: continua de onde parou')
+  ok(c.S.ls == 368.504 and c.S.le == 657.595, 'a parada no fim continua armada')
+  c.ir_para_fim(1); c.rodar(2)
+  ok(not c.S.tocando and c.atual() == 'Suspiro de Jó', 'depois de continuar, para no fim e prepara a próxima')
+end
+
+for _, limpa in ipairs({ false, true }) do
+  secao('Pausa com a emenda armada (REAPER ' .. (limpa and 'descarta' or 'mantém') .. ' o seek na pausa)')
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer', 'para' } }, { pausa_limpa_seek = limpa })
+  c.M.go(); c.ir_para_fim(3); c.rodar(0.5)
+  ok(c.M.armado_real, 'emenda armada')
+  c.M.pausar_continuar(); c.rodar(3)
+  ok(c.S.pausado and c.atual() == 'Chuva de Tinta', 'pausado na mesma música')
+  ok(c.M.emenda_travada(), 'pausado, a troca para PARA continua travada')
+  c.M.pausar_continuar(); c.rodar(4)
+  ok(c.S.tocando and c.atual() == 'O Que Posso Fazer', 'continuou e emendou na próxima')
+  ok(#c.M.avisos == 0, 'sem plano B (a emenda foi feita pelo REAPER)')
+end
+
+secao('Pausa e LOOP')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer', 'para' } })
+  c.M.go(); c.ir_para_fim(3); c.rodar(0.5)
+  c.M.pausar_continuar(); c.rodar(0.5)
+  c.M.alternar_loop()                     -- liga o loop com o show pausado
+  c.M.pausar_continuar(); c.rodar(4)
+  ok(c.S.tocando and c.atual() == 'Chuva de Tinta' and c.S.pos < 372, 'repetiu em vez de emendar')
+end
+
+secao('Parar a partir da pausa')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer', 'para' } })
+  c.M.go(); c.ir_para_fim(3); c.rodar(0.5)
+  c.M.pausar_continuar(); c.rodar(0.3)
+  c.M.parar(); c.rodar(0.3)
+  ok(not c.S.tocando and not c.S.pausado, 'parou')
+  ok(c.atual() == 'Chuva de Tinta', 'não avançou')
+  ok(not c.M.armado_real and not c.M.emenda_travada(), 'emenda desarmada (o stop cancela)')
+  c.M.pausar_continuar(); c.rodar(0.2)
+  ok(c.S.tocando, 'espaço volta a ser GO')
 end
 
 secao('Escolher a próxima na mão durante o show')

@@ -63,7 +63,7 @@ end
 
 local comandos = {
   go = M.go, parar = M.parar, proxima = M.proxima, anterior = M.anterior,
-  loop = M.alternar_loop, inicio = M.inicio,
+  loop = M.alternar_loop, inicio = M.inicio, pausa = M.pausar_continuar,
 }
 
 local function consumir_comandos()
