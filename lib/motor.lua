@@ -657,6 +657,22 @@ function M.checar()
       acao = function() config_set('stopendofloop', 1) end,
     }
   end
+  -- fechar o áudio parado em segundo plano desliga também a entrada MIDI: com outro app na
+  -- frente (ex.: Stage Designer), o controlador não dispara o PLAY
+  if config_int('audiocloseinactive') == 1 then
+    out[#out + 1] = {
+      texto = 'O REAPER fecha o áudio quando fica parado em segundo plano: com outro app na frente, o controlador MIDI e o PLAY não respondem.',
+      rotulo = 'DESLIGAR',
+      acao = function() config_set('audiocloseinactive', 0) end,
+    }
+  end
+  if reaper.Audio_IsRunning() == 0 then
+    out[#out + 1] = {
+      texto = 'O áudio do REAPER está desligado agora: o MIDI e o PLAY não funcionam.',
+      rotulo = 'LIGAR',
+      acao = function() reaper.Audio_Init() end,
+    }
+  end
   local ss = config_int('smoothseek')
   if tem_emenda and ss and ss & 1 == 0 then
     out[#out + 1] = {

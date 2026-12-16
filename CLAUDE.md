@@ -54,6 +54,8 @@ Cada região do projeto é uma música. Família `mi-*`; veja o README para o us
   aprender ignora essas entradas e o disparo exige o mesmo **nome** de dispositivo.
 - Mapa em `ExtState('MI_PLAYBACK', 'midi')` persistente (global, não por projeto).
 - Testar sem controlador: `StuffMIDIMessage(0, ...)` entra como "Virtual MIDI Keyboard".
+- MIDI de entrada é processado na thread de áudio: com `Audio_IsRunning() == 0` nada chega.
+  `audiocloseinactive=1` fecha o áudio parado em segundo plano — a checagem avisa e desliga.
 
 ## Dados
 - Setlists em `ProjExtState('MI_PLAYBACK', 'dados')` (JSON) — vão junto no .RPP.

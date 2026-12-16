@@ -81,6 +81,10 @@ O botão grande mostra o que vai acontecer: **PLAY**, **PAUSAR** ou **CONTINUAR*
 - O mapa vale para todos os projetos (o controlador é o mesmo) e só funciona com a janela
   aberta. Se nada chega, ligue a entrada do controlador em *Preferences → MIDI Devices*.
 - A mesma mensagem não fica em dois botões: aprender de novo tira do botão antigo.
+- **Deixe desligado** *Preferences → Audio → Close audio device when stopped and application
+  is inactive*. Ligado, o REAPER fecha o áudio quando fica parado com outro app na frente
+  (ex.: o Stage Designer), e aí o controlador não dispara o PLAY. A checagem avisa e tem
+  botão para desligar.
 
 Com a tela SHOW em foco, o teclado é só do MI Playback (o espaço não chega no REAPER, para
 não disparar duas vezes). Na tela MONTAR os atalhos do REAPER funcionam normalmente.

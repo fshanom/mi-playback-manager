@@ -93,11 +93,14 @@ local function novo_reaper(regioes, opcoes)
   function R.SNM_GetIntConfigVar(nome, padrao)
     if nome == 'stopendofloop' then return S.stopendofloop end
     if nome == 'smoothseek' then return S.smoothseek end
+    if nome == 'audiocloseinactive' then return S.audiocloseinactive or 0 end
     return padrao
   end
   function R.SNM_SetIntConfigVar(nome, v) S[nome] = v; return true end
   function R.get_config_var_string() return false, '' end
   function R.TimeMap_GetTimeSigAtTime() return 4, 4, 120 end
+  function R.Audio_IsRunning() return S.audio_off and 0 or 1 end
+  function R.Audio_Init() S.audio_off = false end
   function R.time_precise() return S.t end
   -- MIDI de entrada: S.midi[1] é o mais novo
   S.midi, S.midi_seq = {}, 5000
@@ -552,6 +555,17 @@ do
   ok(c.atual() == 'Suspiro de Jó', 'preparou a próxima')
   ch[1].acao()
   ok(c.S.stopendofloop == 1, 'o botão LIGAR liga a preferência')
+end
+
+secao('Checagem do áudio (MIDI e PLAY dependem dele)')
+do
+  local c = cenario({ { 'Chuva de Tinta' } })
+  c.S.audiocloseinactive, c.S.audio_off = 1, true
+  local ch = c.M.checar()
+  ok(#ch == 2, 'avisa "fecha o áudio em segundo plano" e "áudio desligado"')
+  for _, a in ipairs(ch) do a.acao() end
+  ok(c.S.audiocloseinactive == 0 and not c.S.audio_off, 'DESLIGAR e LIGAR consertam')
+  ok(#c.M.checar() == 0, 'checagem limpa')
 end
 
 secao('Fim do set')
