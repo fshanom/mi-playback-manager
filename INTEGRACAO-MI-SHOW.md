@@ -188,4 +188,13 @@ Conclusão: **o clock dá o tempo; a música e a pausa precisam do SysEx do MI P
   Setlist vazio também troca (já foi ignorado, e parecia que a troca não chegava). Conferido com o setlist real (16 músicas).
 - [x] Música ligada por **GUID**, com o nome de reserva (outro projeto, cadastro à mão).
 - [x] Próxima música marcada como "A seguir" no repertório da aba Show.
-- [ ] Decidir: cues em semínimas (hoje seguem em segundos e funcionam assim).
+- [x] Decidido e feito: luz em semínimas, presa à parte (GUID do marker).
+
+### 3. Linha do tempo de luz — 16/12/2026, testada pelo Filipe
+- [x] MI Playback: `lib/mapa.lua` manda partes (markers), compassos e andamento de cada região. Lido do
+  Show OQPF real em 1,4 ms, com os 5/4 e 6/4 e os BPMs de *Movediça* certos.
+- [x] Stage Designer: `public/mapa.js` (conta igual no motor e na tela), `public/linha-do-tempo.js`,
+  `public/editar-luz.js`. O leitor MIDI converte batida em segundo pelo mapa (antes era uma reta na
+  região, e a posição desviava em música que muda de BPM).
+- [x] Testado pelo Filipe com o MI Playback novo e o REAPER.
+- [ ] Ideia seguinte: clicar na linha do tempo move o cursor do REAPER (precisa do caminho de volta).

@@ -161,6 +161,7 @@ lib/motor.lua             transporte do show: GO, parada, loop, emenda, plano B,
 lib/regioes.lua           lê as regiões (GUID, nome, número) e acha a região de cada item
 lib/dados.lua             setlists guardados no projeto (ProjExtState, JSON)
 lib/midi.lua              MIDI learn: lê as entradas, aprende e dispara os botões
+lib/mapa.lua              partes (markers), compassos e andamento de cada música, para o MI Stage Designer
 lib/mishow.lua            conta ao MI Stage Designer o estado do show e o setlist (SysEx na saída MI Show)
 lib/ui.lua                telas SHOW e MONTAR
 lib/tema.lua              cores e fontes da identidade

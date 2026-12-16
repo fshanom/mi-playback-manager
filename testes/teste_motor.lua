@@ -32,12 +32,15 @@ local function novo_reaper(regioes, opcoes)
 
   function R.EnumProjectMarkers3(_, i)
     local r = regioes[i + 1]
-    if not r then return 0 end
-    return 1, true, r.ini, r.fim, r.nome, r.idx, 0
+    if r then return 1, true, r.ini, r.fim, r.nome, r.idx, 0 end
+    local m = (opcoes.markers or {})[i + 1 - #regioes]
+    if not m then return 0 end
+    return 1, false, m[1], 0, m[2], 100 + i, 0
   end
   function R.GetSetProjectInfo_String(_, chave)
     local i = tonumber(chave:match('MARKER_GUID:(%d+)'))
     local r = i and regioes[i + 1]
+    if not r and i and (opcoes.markers or {})[i + 1 - #regioes] then return true, '{M' .. (i + 1 - #regioes) .. '}' end
     return r ~= nil, r and ('{G' .. r.idx .. '}') or ''
   end
   function R.GetProjectStateChangeCount() return S.mudancas end
@@ -126,7 +129,57 @@ local function novo_reaper(regioes, opcoes)
   function R.GetNumMIDIOutputs() return #S.saidas end
   function R.GetMIDIOutputName(i) return S.saidas[i + 1] ~= nil, S.saidas[i + 1] or '' end
   function R.SendMIDIMessageToHardware(dev, msg) S.sysex[#S.sysex + 1] = { dev = dev, msg = msg } end
-  function R.TimeMap2_timeToQN(_, t) return t * 2 end
+  -- mapa de tempo: 120 BPM em 4/4, ou opcoes.mapa = { { seg, bpm, num, den, gradual } } (o 1º em 0)
+  local mapa = opcoes.mapa or { { 0, 120, 4, 4 } }
+  local function bpm_de(i, t)
+    local a, b = mapa[i], mapa[i + 1]
+    if a[5] and b then return a[2] + (b[2] - a[2]) * (t - a[1]) / (b[1] - a[1]) end
+    return a[2]
+  end
+  function R.TimeMap2_timeToQN(_, t)
+    local q = 0
+    for i, a in ipairs(mapa) do
+      local ate = mapa[i + 1] and math.min(t, mapa[i + 1][1]) or t
+      if ate > a[1] then q = q + (ate - a[1]) * (a[2] + bpm_de(i, ate)) / 2 / 60 end
+    end
+    return q
+  end
+  function R.TimeMap2_QNToTime(_, q)
+    local a, b = 0, 1e5
+    for _ = 1, 60 do
+      local m = (a + b) / 2
+      if R.TimeMap2_timeToQN(0, m) < q then a = m else b = m end
+    end
+    return b
+  end
+  function R.CountTempoTimeSigMarkers() return #mapa end
+  function R.GetTempoTimeSigMarker(_, i)
+    local m = mapa[i + 1]
+    if not m then return false, 0 end
+    return true, m[1], 0, 0, m[2], m[3] or 0, m[4] or 0, m[5] or false
+  end
+  local compassos = {}   -- { de, ate, num, den } em semínimas; fórmula nova começa compasso
+  local num, den = 4, 4
+  for i, m in ipairs(mapa) do
+    num, den = m[3] or num, m[4] or den
+    local q = m[3] and R.TimeMap2_timeToQN(0, m[1]) or compassos[#compassos][2]
+    local fim = 12000
+    for j = i + 1, #mapa do if mapa[j][3] then fim = R.TimeMap2_timeToQN(0, mapa[j][1]) break end end
+    while m[3] and q < fim - 1e-6 do
+      compassos[#compassos + 1] = { q, math.min(fim, q + num * 4 / den), num, den }
+      q = q + num * 4 / den
+    end
+  end
+  function R.TimeMap_GetMeasureInfo(_, k)
+    local c = compassos[k + 1]
+    if not c then return 0 end
+    return 0, c[1], c[2], c[3], c[4], 120
+  end
+  function R.TimeMap2_timeToBeats(_, t)
+    local q = R.TimeMap2_timeToQN(0, t)
+    for k, c in ipairs(compassos) do if q < c[2] then return 0, k - 1 end end
+    return 0, #compassos
+  end
   function R.EnumProjects() return 'proj', '/shows/Show OQPF.RPP' end
 
   -- avança o tempo do transporte simulado (como o motor de áudio do REAPER)
@@ -699,6 +752,46 @@ do
   local r3 = receber(c)
   ok(#r3.setlists == 1 and r3.setlists[1].v > s.v and r3.motivos == 'setlist', 'editar sobe a versão e manda na hora')
   ok(r3.limpo and r3.setlists[1].itens[1].nota == 'afinação em Ré 🎸', 'emoji vai e volta (par substituto)')
+end
+
+secao('MI Show: partes, compassos e andamento')
+do
+  local function perto(a, b) return math.abs(a - b) < 0.002 end
+  -- Movediça: 1442.843 a 1649.141; Anestesiado começa onde ela acaba
+  local c = cenario({ { 'Movediça', 'segue' }, { 'Anestesiado' } }, {
+    mishow = true,
+    markers = {
+      { 1442.843, 'Intro' }, { 1460.843, 'Refrão 1' }, { 1500, '!1007' }, { 1600, '' },
+      { 1649.135, 'Verso' }, { 3000, 'fora' },
+    },
+    mapa = { { 0, 120, 4, 4 }, { 1442.843, 60, 4, 4 }, { 1458.843, 60, 5, 4 }, { 1468.843, 120, 7, 8 },
+      { 1508.843, 90 }, { 1649.141, 120, 4, 4 } },
+  })
+  c.rodar(0.1)
+  local r = receber(c)
+  ok(r.limpo, 'continua só ASCII e em pedaços')
+  local mov, ane
+  for _, g in ipairs(r.setlists[1].regioes) do
+    if g.nome == 'Movediça' then mov = g elseif g.nome == 'Anestesiado' then ane = g end
+  end
+  ok(#mov.partes == 3 and mov.partes[2].nome == 'Refrão 1' and mov.partes[2].guid == '{M2}', 'partes: sem ação "!", com identificador')
+  ok(perto(mov.partes[2].seg, 1460.843) and perto(mov.partes[2].qn - mov.qn[1], 18), 'parte em segundos e em batidas')
+  ok(mov.partes[3].nome == '', 'marker sem nome também é parte')
+  ok(#ane.partes == 1 and perto(ane.partes[1].seg, ane.seg[1]), 'marker colado no começo é da música que começa')
+  local t = mov.tempo
+  ok(#t == 3 and t[1][3] == 60 and t[2][3] == 120 and t[3][3] == 90, 'andamento: 60, 120 e 90 BPM')
+  ok(perto(t[2][1] - mov.qn[1], 26) and perto(t[3][1] - mov.qn[1], 106), 'andamento: nas batidas certas')
+  local b = mov.compassos
+  ok(b[1][2] == 4 and b[2][2] == 5 and b[3][2] == 7 and b[3][3] == 8, 'compassos: 4/4, 5/4 e 7/8')
+  ok(perto(b[1][1], mov.qn[1]) and perto(b[2][1] - mov.qn[1], 16) and perto(b[3][1] - mov.qn[1], 26), 'compassos: onde trocam')
+  ok(#ane.tempo == 1 and ane.compassos[1][2] == 4, 'música sem troca: um ponto só')
+
+  c = cenario({ { 'Movediça' } }, { mishow = true,
+    mapa = { { 0, 120, 4, 4 }, { 1450.843, 60, 4, 4, true }, { 1460.843, 120, 4, 4 } } })
+  c.rodar(0.1)
+  for _, g in ipairs(receber(c).setlists[1].regioes) do if g.nome == 'Movediça' then mov = g end end
+  t = mov.tempo
+  ok(#t > 12 and t[2][3] < 62 and t[#t][3] == 120, 'mudança gradual vira um ponto por batida')
 end
 
 secao('MI Show: motivos')

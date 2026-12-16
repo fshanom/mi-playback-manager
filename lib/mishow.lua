@@ -1,6 +1,7 @@
 -- MI Show: conta ao MI Stage Designer o que está acontecendo no show, por SysEx numa saída MIDI
 -- chamada "MI Show" (IAC no Mac). O tempo vem do clock do REAPER; daqui sai o significado:
--- a música atual, a próxima, como termina, pausa ou parada, e o setlist.
+-- a música atual, a próxima, como termina, pausa ou parada, e o setlist
+-- (com as partes, os compassos e o andamento de cada música).
 -- Formato em PROTOCOLO-MI-SHOW.md.
 --
 -- Só lê o motor, nunca mexe no transporte. Roda depois do M.tick(): compara com o quadro
@@ -10,6 +11,7 @@ local json = require 'json'
 local Rg = require 'regioes'
 local D = require 'dados'
 local M = require 'motor'
+local Mapa = require 'mapa'
 
 local S = {}
 
@@ -32,6 +34,7 @@ local id_msg = 0
 local ultima_procura, ultimo_estado, ultimo_setlist, ultima_montagem
 local marca_setlist        -- o que valia quando o setlist foi montado
 local corpo_setlist        -- JSON do setlist sem a versão (para saber se mudou mesmo)
+local setlist_pronto       -- a tabela que vai de novo a cada REPETE_SETLIST
 local ant                  -- resumo do último estado mandado
 local pos_ant              -- posição no quadro anterior (volta do loop)
 
@@ -119,10 +122,15 @@ local function montar_setlist()
       fim = it.transicao, loop = it.loop, pular = it.pular, pausa = ou_nulo(it.pausa), nota = it.nota or '',
     }, e.r)
   end
+  local markers = Mapa.markers(Rg.proj)
   for k, r in ipairs(Rg.lista) do
     -- um instante depois do início: o marcador de tempo pode cair uma fração depois da região
     local _, _, bpm = reaper.TimeMap_GetTimeSigAtTime(Rg.proj, r.ini + 0.001)
-    regioes[k] = trecho({ guid = ou_nulo(r.guid), num = r.idx, nome = r.nome, bpm = arred(bpm) }, r)
+    regioes[k] = trecho({
+      guid = ou_nulo(r.guid), num = r.idx, nome = r.nome, bpm = arred(bpm),
+      partes = Mapa.partes(Rg.proj, r, markers),
+      tempo = Mapa.tempo(Rg.proj, r), compassos = Mapa.compassos(Rg.proj, r),
+    }, r)
   end
   return {
     t = 'setlist', proj = projeto(), id = sl.id, nome = sl.nome, pausa_padrao = sl.pausa_padrao,
@@ -134,7 +142,9 @@ end
 local function cuidar_do_setlist(agora)
   local marca = table.concat({ tostring(Rg.proj), Rg.mudanca, D.revisao, M.sl.id }, '|')
   if marca ~= marca_setlist and (not ultima_montagem or agora - ultima_montagem >= JUNTA_EDICAO) then
-    local corpo = json.encode(montar_setlist())
+    setlist_pronto = montar_setlist()
+    local corpo = json.encode(setlist_pronto)
+    setlist_pronto.v = versao
     marca_setlist, ultima_montagem = marca, agora
     if corpo ~= corpo_setlist then
       corpo_setlist = corpo
@@ -143,9 +153,8 @@ local function cuidar_do_setlist(agora)
     end
   end
   if corpo_setlist and (not ultimo_setlist or agora - ultimo_setlist >= REPETE_SETLIST) then
-    local t = montar_setlist()
-    t.v = versao
-    mandar(t)
+    setlist_pronto.v = versao
+    mandar(setlist_pronto)
     ultimo_setlist = agora
   end
 end

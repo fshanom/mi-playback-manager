@@ -112,7 +112,10 @@ F0 7D 4D 49 01 <JSON> F7
   ],
   "regioes": [
     { "guid": "{74C520CB-…}", "num": 1, "nome": "A Tela + Sobre a Tela",
-      "qn": [16, 764], "seg": [7.559, 360.945], "bpm": 127 }
+      "qn": [16, 764], "seg": [7.559, 360.945], "bpm": 127,
+      "partes": [ { "guid": "{…}", "nome": "Refrão 1", "qn": 144, "seg": 68.031 } ],
+      "tempo": [ [16, 7.559, 127] ],
+      "compassos": [ [16, 4, 4] ] }
   ]
 }
 ```
@@ -120,7 +123,17 @@ F0 7D 4D 49 01 <JSON> F7
 Item cuja região sumiu do projeto vai com `qn` e `seg` nulos.
 
 `regioes` traz **todas** as regiões do projeto (não só as do setlist): é dali que o Stage Designer
-cria as músicas (*Do Reaper*) sem a interface web. O Show OQPF inteiro dá uns 5 KB (5 pedaços).
+cria as músicas (*Do Reaper*) sem a interface web.
+
+Cada região leva o mapa da música (`lib/mapa.lua`), em posições do projeto:
+
+| Campo | |
+|---|---|
+| `partes` | os markers dentro da região (menos os que começam com `!` ou `=`), com o GUID |
+| `tempo` | `[qn, seg, bpm]`: entre um ponto e outro o andamento é constante; mudança gradual vira um ponto por semínima. O primeiro é o começo da região |
+| `compassos` | `[qn, num, den]` a cada troca de fórmula, no começo do compasso |
+
+São campos a mais na v1: receptor antigo ignora, e sem eles o Stage Designer fica com o último mapa. O Show OQPF inteiro dá uns 5 KB (5 pedaços).
 
 ## Como o Stage Designer junta as duas coisas
 
