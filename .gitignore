@@ -1,3 +1,5 @@
 .DS_Store
 # saída dos testes
 testes/resultado.txt
+# zip gerado pelo empacotar.sh
+dist/

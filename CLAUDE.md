@@ -57,6 +57,20 @@ Cada região do projeto é uma música. Família `mi-*`; veja o README para o us
 - MIDI de entrada é processado na thread de áudio: com `Audio_IsRunning() == 0` nada chega.
   `audiocloseinactive=1` fecha o áudio parado em segundo plano — a checagem avisa e desliga.
 
+## Instaladores e Windows
+- Mac/Windows mexem no `reaper.ini` só com o REAPER fechado (ele regrava ao fechar), só na
+  seção `[reaper]` (o nome pode vir em minúsculas!), só em `stopendofloop`, `smoothseek`
+  (liga os bits 1|2 sem mexer nos outros) e `audiocloseinactive`; backup só quando muda,
+  com nome que nunca sobrescreve outro. Windows lê/grava o ini em Latin-1 (byte a byte).
+- `instalar-windows.ps1` precisa de UTF-8 **com BOM** e CRLF (PowerShell 5.1); `.bat` só ASCII.
+  `.gitattributes` marca os dois como `-text`. Valide com o parser do PowerShell 7.
+- Testar os instaladores numa pasta falsa: `--recursos <pasta>` / `-Recursos <pasta>`, e
+  `MI_PM_IGNORAR_ABERTO=1` no Mac para não esperar o REAPER fechar.
+- O código Lua roda no Windows: nada de caminho fixo do Mac (fontes procuradas nas pastas dos
+  dois sistemas; atalho de salvar vem de `tema.atalho_salvar`).
+- Zip de instalação: `./empacotar.sh` (git archive: nomes UTF-8, `.command` executável,
+  sem testes/CLAUDE.md).
+
 ## Dados
 - Setlists em `ProjExtState('MI_PLAYBACK', 'dados')` (JSON) — vão junto no .RPP.
 - Música atual em `ExtState('MI_PLAYBACK', 'atual:<arquivo do projeto>')` (não persistente).

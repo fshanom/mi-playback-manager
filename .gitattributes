@@ -1,0 +1,10 @@
+# scripts de Windows: CRLF (e o .ps1 com BOM) exatamente como estão
+*.bat -text
+*.ps1 -text
+
+# fora do zip de instalação (empacotar.sh)
+CLAUDE.md export-ignore
+testes export-ignore
+empacotar.sh export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore

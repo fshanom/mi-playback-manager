@@ -1,5 +1,5 @@
 -- Setlists guardados dentro do projeto (.RPP), via ProjExtState.
--- Salvar o projeto (⌘S) guarda os setlists junto.
+-- Salvar o projeto (⌘S no Mac, Ctrl+S no Windows) guarda os setlists junto.
 
 local json = require 'json'
 local U = require 'util'

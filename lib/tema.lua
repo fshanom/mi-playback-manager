@@ -21,12 +21,24 @@ T.cor = {
   transp    = 0x00000000,
 }
 
-local HOME = os.getenv('HOME') or ''
-local PASTA = HOME .. '/Library/Fonts/'
+T.windows = reaper.GetOS():find('Win') ~= nil
+T.atalho_salvar = T.windows and 'Ctrl+S' or '⌘S'
+
+-- Pastas de fontes do usuário e do sistema, no Mac e no Windows.
+local PASTAS = {}
+do
+  local function add(base, sub) if base and base ~= '' then PASTAS[#PASTAS + 1] = base .. sub end end
+  add(os.getenv('HOME'), '/Library/Fonts/')
+  add('/Library', '/Fonts/')
+  add(os.getenv('LOCALAPPDATA'), '\\Microsoft\\Windows\\Fonts\\')
+  add(os.getenv('WINDIR'), '\\Fonts\\')
+end
 
 local function arquivo(nome)
-  local p = PASTA .. nome
-  if reaper.file_exists(p) then return p end
+  for _, pasta in ipairs(PASTAS) do
+    local p = pasta .. nome
+    if reaper.file_exists(p) then return p end
+  end
   return nil
 end
 

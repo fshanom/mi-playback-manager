@@ -8,19 +8,25 @@ Faz parte da família `mi-*` (com o `mi-stage-designer`, o `mi-content-manager`,
 `mi-studio-manager` e o `mi-visual-studio`), com a mesma identidade visual. É uma extensão
 em Lua com ReaImGui: roda dentro do REAPER, sem servidor e sem login.
 
-## Instalar (uma vez)
+## Instalar
 
-1. Precisa do **ReaImGui** (ReaPack → *Browse packages* → "ReaImGui"). O **SWS** é opcional
-   (serve para os botões *LIGAR* da checagem). Os dois já estão instalados neste Mac.
-2. No REAPER: *Actions → Show action list → New action → Load ReaScript…* e escolha
-   `Instalar no REAPER.lua` desta pasta. Ele registra a janela e as ações avulsas.
-   (Neste Mac isso já foi feito.)
-3. Procure **MI Playback** na lista de ações. Rodar `MI Playback Manager` abre a janela;
-   rodar de novo fecha. A janela pode ser encaixada num docker do REAPER (arraste pela aba).
-   Dica: dê um atalho para ela, ou ponha um botão na toolbar.
+Passo a passo para quem vai instalar (Mac e Windows):
+**[INSTALAR-MAC.md](INSTALAR-MAC.md)** e **[INSTALAR-WINDOWS.md](INSTALAR-WINDOWS.md)**.
 
-O código fica aqui em `~/DEV/mi-playback-manager`. O REAPER roda direto daqui, então
-mudar o código já vale da próxima vez que a janela abrir.
+Resumo: precisa do **ReaImGui** (pelo ReaPack); o **SWS** é opcional. Os instaladores
+`instalar-mac.command` e `instalar-windows.bat` copiam a extensão para
+`<pasta do REAPER>/Scripts/MI Playback Manager`, ajustam com o REAPER fechado as três
+preferências que o show precisa (com backup do `reaper.ini`) e abrem o REAPER rodando
+`Instalar no REAPER.lua`, que registra as ações, confere as extensões e abre a janela.
+
+Para mandar para outra máquina: `./empacotar.sh` gera `dist/mi-playback-manager-v<versão>.zip`.
+
+**Neste Mac (desenvolvimento)** a extensão roda direto de `~/DEV/mi-playback-manager` (as ações
+já estão registradas daqui): mudar o código já vale da próxima vez que a janela abrir. Não
+rode o instalador aqui, senão a lista de ações fica com duas cópias.
+
+Rodar `MI Playback Manager` na lista de ações abre a janela; rodar de novo fecha. Ela pode ser
+encaixada num docker do REAPER (arraste pela aba).
 
 ## Montar o set (tela MONTAR)
 
@@ -138,7 +144,11 @@ MI Playback disparou. Evite duas regiões com o mesmo nome (a checagem avisa).
 
 ```
 MI Playback Manager.lua   janela: laço principal, troca de projeto, comandos das ações
-Instalar no REAPER.lua    registra a janela e as ações na lista de ações
+Instalar no REAPER.lua    dentro do REAPER: registra as ações, confere extensões, oferece as preferências
+instalar-mac.command      instalador do Mac (copia, ajusta o reaper.ini com backup, abre o REAPER)
+instalar-windows.bat/.ps1 instalador do Windows (o .bat chama o .ps1; .ps1 em UTF-8 com BOM e CRLF)
+empacotar.sh              gera o zip de instalação a partir do último commit
+INSTALAR-*.md             passo a passo de instalação
 acoes/                    ações avulsas para pedal/MIDI/atalho (usam lib/comando.lua)
 lib/motor.lua             transporte do show: GO, parada, loop, emenda, plano B, contas do set
 lib/regioes.lua           lê as regiões (GUID, nome, número) e acha a região de cada item

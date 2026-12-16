@@ -898,7 +898,7 @@ local function tela_montar(sl)
   end
   local dirty = reaper.IsProjectDirty(0) ~= 0
   ImGui.TextColored(ctx, dirty and C.diag or C.cinza_e,
-    dirty and 'Projeto com alterações não salvas: salve (⌘S) para guardar os setlists no .RPP.'
+    dirty and ('Projeto com alterações não salvas: salve (' .. T.atalho_salvar .. ') para guardar os setlists no .RPP.')
     or 'Os setlists ficam guardados dentro do projeto (.RPP).')
   ImGui.Separator(ctx)
   resumo_montar(sl)
