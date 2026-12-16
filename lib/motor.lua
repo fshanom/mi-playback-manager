@@ -18,7 +18,8 @@
 --   * emenda, loop e parada sem costura (erro de medição < 5 ms);
 --   * GoToRegion armado cedo espera o fim da região; chamar de novo troca o destino;
 --   * seek pendente vence loop/repeat; GoToRegion(própria região) vira um "loop" de uma vez;
---   * parar o transporte cancela o seek pendente.
+--   * parar o transporte cancela o seek pendente;
+--   * no primeiro quadro depois do play, GetPlayPosition2 ainda devolve a posição antiga.
 --
 -- Se o script travar no meio do show, as paradas continuam acontecendo (são do REAPER).
 
@@ -30,6 +31,7 @@ M.ARMAR_ANTES = 4.0   -- segundos antes do fim em que a emenda é pedida ao REAP
                       -- (folga para o REAPER travar um pouco, ex.: autosave, sem perder a emenda)
 local EPS = 0.02      -- tolerância de posição (s)
 local FIM_NATURAL = 0.5
+local ESPERA_PLAY = 0.25 -- s máximos esperando a posição do play ficar certa
 
 M.sl = nil
 M.lista = {}            -- { {it = item, r = região ou nil} } na ordem do setlist
@@ -55,6 +57,13 @@ M.inicio_show = nil     -- os.time() do primeiro GO
 M.avisos = {}           -- avisos de execução (ex.: emenda atrasada)
 
 M.chave_projeto = nil
+
+M.play_desde = nil      -- play recém-dado: a posição do REAPER ainda pode ser a antiga
+M.a_comecar = nil       -- 'play' ou 'retomando': falta chamar ao_comecar
+
+-- por que começou/parou, quando só o motor sabe; o MI Show lê e limpa (não afeta o transporte)
+M.dica_tocou = nil      -- 'go' ou 'emenda' (plano B)
+M.dica_parou = nil      -- 'fim'
 
 -- utilidades -------------------------------------------------------------
 
@@ -112,6 +121,7 @@ end
 local function contiguas(r1, r2)
   return r1 and r2 and math.abs(r2.ini - r1.fim) < 0.001
 end
+M.contiguas = contiguas
 
 -- setlist ----------------------------------------------------------------
 
@@ -148,6 +158,7 @@ function M.restaurar(chave)
   M.proxima_uid, M.armado_uid, M.armado_real = nil, nil, false
   M.tocadas, M.inicio_show, M.fim_do_set = {}, nil, false
   M.dentro, M.fora_do_set, M.parada_manual = false, false, false
+  M.play_desde, M.a_comecar = nil, nil
   local uid = reaper.GetExtState('MI_PLAYBACK', chave_ext())
   if uid ~= '' then M.atual_uid = uid end
   M.loop = false
@@ -187,6 +198,11 @@ function M.garantir_transporte()
   local la, lb = ler_loop()
   if math.abs(la - a) > 1e-6 or math.abs(lb - b) > 1e-6 then escrever_loop(a, b) end
   if (reaper.GetSetRepeat(-1) == 1) ~= rep then reaper.GetSetRepeat(rep and 1 or 0) end
+end
+
+local function tocar()
+  M.play_desde = reaper.time_precise()
+  reaper.OnPlayButton()
 end
 
 local function posicionar(i)
@@ -329,7 +345,7 @@ local function tocando_quadro(pos)
       reaper.OnStopButton()
       reaper.SetEditCurPos(M.lista[nx].r.ini, false, false)
       M.garantir_transporte()
-      reaper.OnPlayButton()
+      tocar()
     else
       avisar('O REAPER não parou sozinho no fim da música; parei pelo script. Confira a checagem.')
       M.ultimo_pos = r.fim
@@ -372,6 +388,7 @@ local function ao_parar()
     if ouvida > r.ini and ouvida < r.fim then reaper.SetEditCurPos(ouvida, false, false) end
   end
   if natural then
+    M.dica_parou = 'fim'
     M.tocadas[M.atual_uid] = true
     local nx = M.idx_proxima()
     if nx then
@@ -382,13 +399,27 @@ local function ao_parar()
         -- era emenda e o REAPER parou: a emenda não foi armada a tempo. Plano B: toca já.
         avisar(('A emenda para "%s" não foi armada a tempo (o REAPER travou?). Entrei na hora.')
           :format(M.lista[nx].it.nome))
-        reaper.OnPlayButton()
+        M.dica_tocou = 'emenda'
+        tocar()
       end
     else
       M.fim_do_set = true
       M.persistir()
     end
   end
+end
+
+-- O play sai do cursor: enquanto a posição está longe dele, ainda é a de antes do play (decidir
+-- por ela adotaria a música errada por um quadro). Normalmente dura um quadro.
+local function posicao_velha(pos)
+  if not M.play_desde then return false end
+  local agora, cur = reaper.time_precise(), reaper.GetCursorPosition()
+  if math.abs(pos - cur) < 1 or agora - M.play_desde >= ESPERA_PLAY then
+    M.play_desde = nil
+    return false
+  end
+  M.pos, M.ultimo_pos, M.ultimo_audivel, M.ultimo_t = cur, cur, cur, agora
+  return true
 end
 
 function M.tick()
@@ -399,15 +430,26 @@ function M.tick()
   if tocando then
     local pos = reaper.GetPlayPosition2()   -- posição do bloco sendo processado (decisões)
     M.pos = reaper.GetPlayPosition()        -- posição audível (tela)
-    if not M.tocando then ao_comecar(pos, estava_pausado) end
-    tocando_quadro(pos)
-    M.ultimo_pos = pos
-    M.ultimo_audivel = M.pos
-    M.ultimo_t = reaper.time_precise()
+    if not M.tocando then
+      M.a_comecar = estava_pausado and 'retomando' or 'play'
+      M.play_desde = not estava_pausado and reaper.time_precise() or nil
+    end
+    if not posicao_velha(pos) then
+      if M.a_comecar then
+        ao_comecar(pos, M.a_comecar == 'retomando')
+        M.a_comecar = nil
+      end
+      tocando_quadro(pos)
+      M.ultimo_pos = pos
+      M.ultimo_audivel = M.pos
+      M.ultimo_t = reaper.time_precise()
+    end
   elseif M.pausado then
     -- pausa não é parada: a música, a próxima e a emenda continuam valendo
     M.pos = reaper.GetPlayPosition()
+    M.play_desde, M.a_comecar = nil, nil
   else
+    M.play_desde, M.a_comecar = nil, nil
     if M.tocando then
       ao_parar()
     elseif estava_pausado then
@@ -441,7 +483,8 @@ function M.go()
   M.fora_do_set = false
   M.armado_uid, M.armado_real = nil, false
   M.garantir_transporte()
-  reaper.OnPlayButton()
+  M.dica_tocou = 'go'
+  tocar()
   if not M.inicio_show then M.inicio_show = os.time() end
 end
 
@@ -484,7 +527,8 @@ function M.do_comeco()
   M.dentro = true
   reaper.SetEditCurPos(r.ini, true, false)
   M.garantir_transporte()
-  reaper.OnPlayButton()
+  M.dica_tocou = 'go'
+  tocar()
   if not M.inicio_show then M.inicio_show = os.time() end
 end
 

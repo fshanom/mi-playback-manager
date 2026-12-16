@@ -25,6 +25,7 @@ local D = require 'dados'
 local M = require 'motor'
 local UI = require 'ui'
 local MIDI = require 'midi'
+local MiShow = require 'mishow'
 
 math.randomseed(math.floor(reaper.time_precise() * 1000) % 2147483647)
 
@@ -103,6 +104,9 @@ local function quadro_motor()
   consumir_comandos()
   MIDI.ler(executar)
   M.tick()
+  -- isolado: se o aviso ao Stage Designer falhar, o show continua
+  local ok, err = xpcall(MiShow.tick, debug.traceback)
+  if not ok then registrar_erro('MI Show', err) end
   D.salvar_se_preciso()
 
   local agora = reaper.time_precise()
@@ -111,7 +115,9 @@ local function quadro_motor()
     ultimo_batimento = agora
   end
   if agora - ultima_checagem > 0.5 then
-    UI.checagem = M.checar()
+    local avisos = M.checar()
+    for _, a in ipairs(MiShow.checar()) do avisos[#avisos + 1] = a end
+    UI.checagem = avisos
     ultima_checagem = agora
   end
 end

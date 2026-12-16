@@ -1,0 +1,203 @@
+# MI Show no REAPER real, 16/12/2026 (roteiro_clock_mi_show.lua), já com a espera da posição no play.
+# dif clock = clock menos a posição do estado, em semínimas (mod 4096); no go/play o SPP pode chegar depois.
+   0.961    . batida    parado   A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 16.00 dif clock -16.00 n179743525727
+   1.983    . batida    parado   A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 16.00 dif clock -16.00 n179743525728
+   2.639  ---- inicio (mudos: master, Drums, Luz MIDI)
+   2.999    . batida    parado   A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 16.00 dif clock -16.00 n179743525729
+   3.631  ---- A: GO em A Tela, 20 s depois do inicio
+   3.631  clock SPP 58.25
+   3.858  >>> go        tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 58.33 dif clock -0.08 n179743525730
+   3.858  clock CONTINUE em 58.25
+   4.502  [setlist v179743525701]
+   4.856    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 60.45 dif clock -0.07 n179743525731
+   5.878    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 62.61 dif clock -0.07 n179743525732
+   6.900    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 64.77 dif clock -0.06 n179743525733
+   7.916    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 66.92 dif clock -0.05 n179743525734
+   8.937    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 69.08 dif clock -0.04 n179743525735
+   9.512  [setlist v179743525701]
+   9.628  ---- A: PARAR
+   9.628  >>> parou     parado   A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 70.43 dif clock +0.07 n179743525736
+   9.628  clock STOP em 70.50
+   9.628  clock SPP 70.25
+  10.650    . batida    parado   A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 70.43 dif clock -0.18 n179743525737
+  11.132  ---- B: GO de novo (continua de onde parou)
+  11.161  >>> go        tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 70.43 dif clock -0.18 n179743525738
+  11.161  clock CONTINUE em 70.25
+  12.177    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 72.58 dif clock -0.20 n179743525739
+  13.198    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 74.74 dif clock -0.20 n179743525740
+  14.127  ---- C: PAUSA
+  14.139  >>> pausou    pausado  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 76.65 dif clock -0.15 n179743525741
+  14.139  clock STOP em 76.50
+  14.139  clock SPP 76.50
+  14.528  [setlist v179743525701]
+  15.149    . batida    pausado  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 76.65 dif clock -0.15 n179743525742
+  15.631  ---- C: CONTINUA
+  15.631  >>> continuou tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 76.71 dif clock -0.21 n179743525743
+  15.654  clock CONTINUE em 76.50
+  16.647    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 78.75 dif clock -0.16 n179743525744
+  17.669    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 80.91 dif clock -0.16 n179743525745
+  18.626  ---- C: PARAR
+  18.632  >>> parou     parado   A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 82.82 dif clock -0.03 n179743525746
+  18.632  clock STOP em 82.79
+  18.632  clock SPP 82.75
+  19.532  [setlist v179743525701]
+  19.648    . batida    parado   A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 82.82 dif clock -0.07 n179743525747
+  20.141  ---- D: GO 8 s antes do fim de A Tela (emenda longe -> Chuva de Tinta)
+  20.159  >>> go        tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 747.07 dif clock -664.32 n179743525748
+  20.176  clock SPP 747.00
+  20.176  clock CONTINUE em 747.00
+  21.180    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 749.19 dif clock -0.07 n179743525749
+  22.197    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 751.34 dif clock -0.05 n179743525750
+  23.218    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda  qn 753.50 dif clock -0.05 n179743525751
+  24.211  >>> proxima   tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda ARMADA  qn 755.61 dif clock -0.06 n179743525752
+  24.542  [setlist v179743525701]
+  25.227    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda ARMADA  qn 757.76 dif clock -0.05 n179743525753
+  26.248    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda ARMADA  qn 759.92 dif clock -0.04 n179743525754
+  27.270    . batida    tocando  A Tela + Sobre a Tela(segue) -> Chuva de Tinta/emenda ARMADA  qn 762.08 dif clock -0.08 n179743525755
+  28.181  clock STOP em 763.96
+  28.181  clock SPP 780.00
+  28.181  clock CONTINUE em 780.00
+  28.199  >>> emenda    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 780.05 dif clock -0.01 n179743525756
+  29.221    . batida    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 782.30 dif clock -0.01 n179743525757
+  29.552  [setlist v179743525701]
+  30.237    . batida    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 784.53 dif clock -0.03 n179743525758
+  31.258    . batida    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 786.78 dif clock -0.03 n179743525759
+  32.280    . batida    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 789.03 dif clock -0.03 n179743525760
+  33.296    . batida    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 791.26 dif clock -0.01 n179743525761
+  34.138  ---- D: PARAR
+  34.138  >>> parou     parado   Chuva de Tinta(para) -> Suspiro de Jó/go  qn 792.99 dif clock +0.09 n179743525762
+  34.138  clock STOP em 793.08
+  34.138  clock SPP 793.00
+  34.562  [setlist v179743525701]
+  35.159    . batida    parado   Chuva de Tinta(para) -> Suspiro de Jó/go  qn 792.99 dif clock +0.01 n179743525763
+  35.641  ---- E: GO 6 s antes do fim de Chuva de Tinta
+  35.670  >>> go        tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 1402.80 dif clock -609.80 n179743525764
+  35.670  clock SPP 1402.75
+  35.670  clock CONTINUE em 1402.75
+  36.628  ---- E: LOOP ligado
+  36.628  >>> proxima   tocando  Chuva de Tinta(loop) -> Suspiro de Jó/go  qn 1404.91 dif clock -0.07 n179743525765
+  37.650    . batida    tocando  Chuva de Tinta(loop) -> Suspiro de Jó/go  qn 1407.15 dif clock -0.07 n179743525766
+  38.672    . batida    tocando  Chuva de Tinta(loop) -> Suspiro de Jó/go  qn 1409.40 dif clock -0.07 n179743525767
+  39.571  [setlist v179743525701]
+  39.688    . batida    tocando  Chuva de Tinta(loop) -> Suspiro de Jó/go  qn 1411.64 dif clock -0.05 n179743525768
+  40.709    . batida    tocando  Chuva de Tinta(loop) -> Suspiro de Jó/go  qn 1413.88 dif clock -0.05 n179743525769
+  41.673  clock STOP em 1415.96
+  41.673  clock SPP 780.00
+  41.673  clock CONTINUE em 780.00
+  41.696  >>> loop      tocando  Chuva de Tinta(loop) -> Suspiro de Jó/go  qn 780.06 dif clock -0.01 n179743525770
+  42.718    . batida    tocando  Chuva de Tinta(loop) -> Suspiro de Jó/go  qn 782.30 dif clock -0.01 n179743525771
+  43.740    . batida    tocando  Chuva de Tinta(loop) -> Suspiro de Jó/go  qn 784.55 dif clock -0.01 n179743525772
+  44.581  [setlist v179743525701]
+  44.758    . batida    tocando  Chuva de Tinta(loop) -> Suspiro de Jó/go  qn 786.79 dif clock +0.00 n179743525773
+  45.626  ---- E: LOOP desligado + PARAR
+  45.632  >>> parou     parado   Chuva de Tinta(para) -> Suspiro de Jó/go  qn 788.60 dif clock +0.11 n179743525774
+  45.632  clock STOP em 788.71
+  45.632  clock SPP 788.50
+  46.648    . batida    parado   Chuva de Tinta(para) -> Suspiro de Jó/go  qn 788.60 dif clock -0.10 n179743525775
+  47.138  ---- F: GO 5 s antes do fim de Chuva de Tinta (para no fim)
+  47.159  >>> go        tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 1405.00 dif clock -616.50 n179743525776
+  47.176  clock SPP 1405.00
+  47.176  clock CONTINUE em 1405.00
+  48.180    . batida    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 1407.21 dif clock +0.04 n179743525777
+  49.196    . batida    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 1409.44 dif clock +0.01 n179743525778
+  49.591  [setlist v179743525701]
+  50.218    . batida    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 1411.69 dif clock +0.02 n179743525779
+  51.240    . batida    tocando  Chuva de Tinta(para) -> Suspiro de Jó/go  qn 1413.94 dif clock +0.02 n179743525780
+  52.180  clock STOP em 1416.04
+  52.180  clock SPP 1405.00
+  52.221  >>> fim       parado   Suspiro de Jó(para) -> O Que Posso Fazer/go  qn 1432.00 dif clock -27.00 n179743525781
+  52.221  clock SPP 1432.00
+  53.248    . batida    parado   Suspiro de Jó(para) -> O Que Posso Fazer/go  qn 1432.00 dif clock +0.00 n179743525782
+  54.270    . batida    parado   Suspiro de Jó(para) -> O Que Posso Fazer/go  qn 1432.00 dif clock +0.00 n179743525783
+  54.602  [setlist v179743525701]
+  55.141  ---- F: depois do fim (o REAPER deve ter parado sozinho)
+  55.286    . batida    parado   Suspiro de Jó(para) -> O Que Posso Fazer/go  qn 1432.00 dif clock +0.00 n179743525784
+  56.128  clock SPP 3675.25
+  56.128  ---- G: play do REAPER 8 s antes do fim de Movedica (emenda contigua)
+  56.163  >>> play      tocando  Movediça(segue) -> Anestesiado/contigua  qn 3675.33 dif clock -0.08 n179743525785
+  56.221  clock CONTINUE em 3675.25
+  57.179    . batida    tocando  Movediça(segue) -> Anestesiado/contigua  qn 3676.85 dif clock -0.06 n179743525786
+  58.200    . batida    tocando  Movediça(segue) -> Anestesiado/contigua  qn 3678.47 dif clock -0.05 n179743525787
+  59.222    . batida    tocando  Movediça(segue) -> Anestesiado/contigua  qn 3680.08 dif clock -0.03 n179743525788
+  59.611  [setlist v179743525701]
+  60.238    . batida    tocando  Movediça(segue) -> Anestesiado/contigua  qn 3681.69 dif clock -0.07 n179743525789
+  61.260    . batida    tocando  Movediça(segue) -> Anestesiado/contigua  qn 3683.31 dif clock -0.06 n179743525790
+  62.275    . batida    tocando  Movediça(segue) -> Anestesiado/contigua  qn 3684.92 dif clock -0.05 n179743525791
+  63.297    . batida    tocando  Movediça(segue) -> Anestesiado/contigua  qn 3686.54 dif clock -0.08 n179743525792
+  64.261  >>> contigua  tocando  Anestesiado(para) -> Suspenso/go  qn 3688.09 dif clock -0.04 n179743525793
+  64.621  [setlist v179743525701]
+  65.277    . batida    tocando  Anestesiado(para) -> Suspenso/go  qn 3690.25 dif clock -0.04 n179743525794
+  66.299    . batida    tocando  Anestesiado(para) -> Suspenso/go  qn 3692.43 dif clock -0.06 n179743525795
+  67.320    . batida    tocando  Anestesiado(para) -> Suspenso/go  qn 3694.61 dif clock -0.07 n179743525796
+  68.127  ---- G: PARAR
+  68.133  >>> parou     parado   Anestesiado(para) -> Suspenso/go  qn 3696.23 dif clock +0.02 n179743525797
+  68.133  clock STOP em 3696.25
+  68.133  clock SPP 3696.00
+  69.149    . batida    parado   Anestesiado(para) -> Suspenso/go  qn 3696.23 dif clock -0.23 n179743525798
+  69.635  ---- H: play 8 s antes do fim de Suspenso (emenda longe, depois do tempo 4096)
+  69.639  [setlist v179743525701]
+  69.660  >>> play      tocando  Suspenso(segue) -> Renovação/emenda  qn 4954.53 dif clock -1258.53 n179743525799
+  69.665  clock SPP 858.50
+  69.665  clock CONTINUE em 858.50
+  70.682    . batida    tocando  Suspenso(segue) -> Renovação/emenda  qn 4956.74 dif clock +0.01 n179743525800
+  71.697    . batida    tocando  Suspenso(segue) -> Renovação/emenda  qn 4958.97 dif clock -0.01 n179743525801
+  72.719    . batida    tocando  Suspenso(segue) -> Renovação/emenda  qn 4961.20 dif clock -0.03 n179743525802
+  73.683  >>> proxima   tocando  Suspenso(segue) -> Renovação/emenda ARMADA  qn 4963.30 dif clock -0.01 n179743525803
+  74.641  [setlist v179743525701]
+  74.699    . batida    tocando  Suspenso(segue) -> Renovação/emenda ARMADA  qn 4965.52 dif clock -0.02 n179743525804
+  75.720    . batida    tocando  Suspenso(segue) -> Renovação/emenda ARMADA  qn 4967.75 dif clock -0.00 n179743525805
+  76.736    . batida    tocando  Suspenso(segue) -> Renovação/emenda ARMADA  qn 4969.97 dif clock -0.01 n179743525806
+  77.671  clock STOP em 876.00
+  77.671  clock SPP 884.00
+  77.671  clock CONTINUE em 884.00
+  77.700  >>> emenda    tocando  Renovação(segue) -> Máximas/emenda  qn 4980.08 dif clock -0.04 n179743525807
+  78.716    . batida    tocando  Renovação(segue) -> Máximas/emenda  qn 4982.38 dif clock -0.01 n179743525808
+  79.651  [setlist v179743525701]
+  79.737    . batida    tocando  Renovação(segue) -> Máximas/emenda  qn 4984.70 dif clock -0.03 n179743525809
+  80.759    . batida    tocando  Renovação(segue) -> Máximas/emenda  qn 4987.01 dif clock -0.01 n179743525810
+  81.775    . batida    tocando  Renovação(segue) -> Máximas/emenda  qn 4989.31 dif clock -0.02 n179743525811
+  82.797    . batida    tocando  Renovação(segue) -> Máximas/emenda  qn 4991.63 dif clock -0.01 n179743525812
+  83.127  ---- H: PARAR
+  83.133  >>> parou     parado   Renovação(segue) -> Máximas/emenda  qn 4992.27 dif clock +0.10 n179743525813
+  83.133  clock STOP em 896.38
+  83.133  clock SPP 896.25
+  84.150    . batida    parado   Renovação(segue) -> Máximas/emenda  qn 4992.27 dif clock -0.02 n179743525814
+  84.632  ---- I: play em O Insensato (tempo ~10400)
+  84.660  [setlist v179743525701]
+  84.660  >>> play      tocando  O Insensato(para) -> Culto ao Eu/go  qn 10406.83 dif clock -1318.58 n179743525815
+  84.660  clock SPP 2214.75
+  84.660  clock CONTINUE em 2214.75
+  85.676    . batida    tocando  O Insensato(para) -> Culto ao Eu/go  qn 10409.36 dif clock -0.06 n179743525816
+  86.698    . batida    tocando  O Insensato(para) -> Culto ao Eu/go  qn 10411.89 dif clock -0.06 n179743525817
+  87.720    . batida    tocando  O Insensato(para) -> Culto ao Eu/go  qn 10414.43 dif clock -0.06 n179743525818
+  88.738    . batida    tocando  O Insensato(para) -> Culto ao Eu/go  qn 10416.95 dif clock -0.04 n179743525819
+  89.670  [setlist v179743525701]
+  89.757    . batida    tocando  O Insensato(para) -> Culto ao Eu/go  qn 10419.49 dif clock -0.07 n179743525820
+  90.117  ---- I: PARAR
+  90.117  clock STOP em 2228.33
+  90.117  clock SPP 2228.25
+  90.117  >>> parou     parado   O Insensato(para) -> Culto ao Eu/go  qn 10420.25 dif clock +0.00 n179743525821
+  91.139    . batida    parado   O Insensato(para) -> Culto ao Eu/go  qn 10420.25 dif clock +0.00 n179743525822
+  91.623  ---- J: ANTERIOR, LOOP e GO (o loop tem que continuar ligado)
+  91.650  >>> go        tocando  Monopólio da Verdade(loop) -> O Insensato/go  qn 9614.00 dif clock +806.25 n179743525823
+  91.650  clock SPP 1422.00
+  91.650  clock CONTINUE em 1422.00
+  92.671    . batida    tocando  Monopólio da Verdade(loop) -> O Insensato/go  qn 9616.20 dif clock +0.01 n179743525824
+  93.687    . batida    tocando  Monopólio da Verdade(loop) -> O Insensato/go  qn 9618.38 dif clock +0.04 n179743525825
+  94.616  ---- J: LOOP desligado + PARAR
+  94.622  >>> parou     parado   Monopólio da Verdade(para) -> O Insensato/go  qn 9620.26 dif clock +0.16 n179743525826
+  94.622  clock STOP em 1428.42
+  94.622  clock SPP 1428.25
+  94.680  [setlist v179743525701]
+  95.638    . batida    parado   Monopólio da Verdade(para) -> O Insensato/go  qn 9620.26 dif clock -0.01 n179743525827
+  96.120  ---- fim
+  96.120  clock SPP 16.00
+  96.660    . batida    parado   Monopólio da Verdade(para) -> O Insensato/go  qn 16.00 dif clock +0.00 n179743525828
+  97.682    . batida    parado   Monopólio da Verdade(para) -> O Insensato/go  qn 16.00 dif clock +0.00 n179743525829
+  98.697    . batida    parado   Monopólio da Verdade(para) -> O Insensato/go  qn 16.00 dif clock +0.00 n179743525830
+  99.696  [setlist v179743525701]
+  99.719    . batida    parado   Monopólio da Verdade(para) -> O Insensato/go  qn 16.00 dif clock +0.00 n179743525831
+ 100.741    . batida    parado   Monopólio da Verdade(para) -> O Insensato/go  qn 16.00 dif clock +0.00 n179743525832
+ 101.757    . batida    parado   Monopólio da Verdade(para) -> O Insensato/go  qn 16.00 dif clock +0.00 n179743525833
+ 102.778    . batida    parado   Monopólio da Verdade(para) -> O Insensato/go  qn 16.00 dif clock +0.00 n179743525834
+ 103.800    . batida    parado   Monopólio da Verdade(para) -> O Insensato/go  qn 16.00 dif clock +0.00 n179743525835

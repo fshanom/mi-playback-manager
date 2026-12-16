@@ -47,11 +47,15 @@ local function novo_reaper(regioes, opcoes)
     return (S.tocando and 1 or 0) | (S.pausado and 2 or 0)
   end
   function R.GetPlayPosition() return S.pos end
-  function R.GetPlayPosition2() return S.pos end
+  function R.GetPlayPosition2() return S.velha and S.velha.pos or S.pos end
   function R.GetCursorPosition() return S.cursor end
   function R.SetEditCurPos(t) S.cursor = t end
   function R.OnPlayButton()
-    if not S.tocando then S.pos = S.cursor end
+    if not S.tocando then
+      -- medido: no primeiro quadro depois do play a posição ainda é a antiga
+      if opcoes.pos_velha then S.velha = { pos = opcoes.pos_velha, quadros = 2 } end
+      S.pos = S.cursor
+    end
     S.tocando, S.pausado = true, false
     S.log[#S.log + 1] = ('play @%.2f'):format(S.pos)
   end
@@ -116,10 +120,22 @@ local function novo_reaper(regioes, opcoes)
   end
   function R.GetMIDIInputName(dev) return S.disp[dev] ~= nil, S.disp[dev] or '' end
   function R.Master_GetPlayRate() return 1 end
+  -- MIDI de saída: 120 BPM fixo (2 semínimas por segundo)
+  S.saidas, S.sysex = { 'Driver IAC Barramento 1', 'Driver IAC MI Show' }, {}
+  function R.APIExists() return true end
+  function R.GetNumMIDIOutputs() return #S.saidas end
+  function R.GetMIDIOutputName(i) return S.saidas[i + 1] ~= nil, S.saidas[i + 1] or '' end
+  function R.SendMIDIMessageToHardware(dev, msg) S.sysex[#S.sysex + 1] = { dev = dev, msg = msg } end
+  function R.TimeMap2_timeToQN(_, t) return t * 2 end
+  function R.EnumProjects() return 'proj', '/shows/Show OQPF.RPP' end
 
   -- avança o tempo do transporte simulado (como o motor de áudio do REAPER)
   function S.avancar(dt)
     S.t = S.t + dt
+    if S.velha then
+      S.velha.quadros = S.velha.quadros - 1
+      if S.velha.quadros == 0 then S.velha = nil end
+    end
     if not S.tocando then return end
     local novo = S.pos + dt
     if S.pendente and S.pos < S.pendente.quando and novo >= S.pendente.quando then
@@ -180,9 +196,11 @@ local function secao(t) linhas[#linhas + 1] = '\n' .. t end
 
 -- monta um cenário: setlist com as regiões pedidas (por nome) e transições
 local function cenario(itens, opcoes)
+  opcoes = opcoes or {}
   local R, S = novo_reaper(REGIOES, opcoes)
   local req = carregar(R)
   local Rg, D, M = req('regioes'), req('dados'), req('motor')
+  local MiShow = opcoes.mishow and req('mishow')
   Rg.atualizar(0)
   D.dados = { setlists = {} }
   local sl = { id = 'x', nome = 'teste', alvo_min = 0, pausa_padrao = 15, itens = {} }
@@ -204,6 +222,7 @@ local function cenario(itens, opcoes)
       S.avancar(dt)
       M.definir(sl)
       M.tick()
+      if MiShow then MiShow.tick() end
     end
   end
   -- pula o transporte para perto do fim da música atual (para não simular 5 minutos)
@@ -211,7 +230,7 @@ local function cenario(itens, opcoes)
     local r = M.lista[M.idx_atual()].r
     S.pos = r.fim - antes
   end
-  return { R = R, S = S, M = M, D = D, Rg = Rg, sl = sl, rodar = rodar, atual = nome_atual, ir_para_fim = ir_para_fim }
+  return { MiShow = MiShow, req = req, R = R, S = S, M = M, D = D, Rg = Rg, sl = sl, rodar = rodar, atual = nome_atual, ir_para_fim = ir_para_fim }
 end
 
 -- testes -----------------------------------------------------------------------------
@@ -597,7 +616,178 @@ do
   local t = { nome = 'Memórias Idôneas — "set" ç', n = 3, x = 1.5, lista = { 1, 2, { a = true } }, vazio = {} }
   local volta = json.decode(json.encode(t))
   ok(volta.nome == t.nome and volta.n == 3 and volta.x == 1.5, 'texto com acento, aspas e números')
+  ok(json.encode({ 780.29, 0.1 + 0.2 }) == '[780.29,0.30000000000000004]', 'números curtos quando não perdem precisão')
+  ok(json.encode_ascii({ 'ç🎸\xFF', json.nulo }) == '["\\u00e7\\ud83c\\udfb8\\ufffd",null]', 'ASCII: ' .. json.encode_ascii({ 'ç🎸\xFF', json.nulo }))
   ok(volta.lista[3].a == true and #volta.lista == 3, 'listas e objetos aninhados')
+end
+
+-- remonta as mensagens do MI Show como o Stage Designer vai fazer; zera a caixa
+local function receber(c)
+  local json = c.req('json')
+  local out, partes, limpo = {}, {}, true
+  for _, e in ipairs(c.S.sysex) do
+    local m = e.msg
+    if e.dev ~= 1 or m:sub(1, 5) ~= '\xF0\x7DMI\x01' or m:sub(-1) ~= '\xF7'
+      or m:sub(2, -2):find('[\x80-\xFF]') or #m > 1010 then limpo = false end
+    local corpo = m:sub(6, -2)
+    if corpo:byte(1) == 0x7E then
+      local id, i, n = corpo:byte(2, 4)
+      partes[id] = partes[id] or {}
+      partes[id][i + 1] = corpo:sub(5)
+      if #partes[id] == n then out[#out + 1] = json.decode(table.concat(partes[id])) end
+    else
+      out[#out + 1] = json.decode(corpo)
+    end
+  end
+  c.S.sysex = {}
+  local estados, setlists, motivos = {}, {}, {}
+  for _, m in ipairs(out) do
+    if m.t == 'setlist' then setlists[#setlists + 1] = m
+    else
+      estados[#estados + 1] = m
+      if m.motivo ~= 'batida' then motivos[#motivos + 1] = m.motivo end
+    end
+  end
+  return { estados = estados, setlists = setlists, motivos = table.concat(motivos, ' '),
+    ultimo = estados[#estados], limpo = limpo, primeiro = out[1] }
+end
+local MS = { mishow = true }
+
+secao('Posição velha no primeiro quadro do play (medido no REAPER 7.66)')
+do
+  -- 1500 cai dentro de Movediça; 2500 fora de tudo
+  for _, velha in ipairs({ 1500, 2500 }) do
+    local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' }, { 'Movediça' } }, { pos_velha = velha })
+    c.M.alternar_loop(); c.M.go(); c.rodar(0.5)
+    ok(c.M.loop and c.S.rep, ('LOOP ligado antes do GO continua ligado (velha = %d)'):format(velha))
+    ok(c.atual() == 'Chuva de Tinta' and next(c.M.tocadas) == nil, 'atual certa, nada marcado como tocado')
+    c.M.alternar_loop(); c.ir_para_fim(1); c.rodar(2)
+    ok(not c.S.tocando and c.atual() == 'Suspiro de Jó', 'para no fim e prepara a próxima')
+  end
+  -- DO COMEÇO nos últimos segundos: a posição velha (perto do fim) não arma a emenda
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer' } }, { pos_velha = 655 })
+  c.M.go(); c.rodar(0.5); c.M.do_comeco(); c.rodar(0.5)
+  ok(not c.M.armado_real and c.S.pos < 370, 'DO COMEÇO não arma a emenda pela posição velha')
+  -- parar enquanto ainda espera a posição
+  c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' } }, { pos_velha = 1500 })
+  c.M.go(); c.rodar(1 / 30); c.M.parar(); c.rodar(0.2)
+  ok(not c.S.tocando and c.atual() == 'Chuva de Tinta' and math.abs(c.S.cursor - 368.5) < 0.2, 'GO e PARAR em seguida: fica no começo da mesma')
+end
+
+secao('MI Show: formato, setlist e batimento')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'Suspiro de Jó', 'para' } }, MS)
+  c.rodar(0.1)
+  local r = receber(c)
+  ok(r.limpo, 'cabeçalho certo, saída certa, só ASCII, até 1000 bytes de JSON por SysEx')
+  ok(#r.setlists == 1 and r.primeiro.t == 'setlist', 'o setlist vai primeiro')
+  local s = r.setlists[1]
+  ok(s.proj == 'Show OQPF' and #s.itens == 2 and #s.regioes == 6, 'projeto, itens e todas as regiões')
+  ok(s.itens[2].nome == 'Suspiro de Jó' and s.itens[2].guid == '{G3}', 'nome com acento e GUID')
+  ok(s.itens[1].fim == 'segue' and s.itens[1].qn[1] == 737.008 and s.itens[1].seg[2] == 657.595, 'fim, semínimas e segundos')
+  local e = r.ultimo
+  ok(e.v == s.v and e.transporte == 'parado' and e.atual.nome == 'Chuva de Tinta', 'estado: mesma versão, parado, atual')
+  ok(e.atual.fim == 'segue' and e.proxima.nome == 'Suspiro de Jó' and e.proxima.entrada == 'emenda', 'estado: fim e próxima')
+  c.rodar(6)
+  local r2 = receber(c)
+  ok(r2.motivos == '' and #r2.estados >= 5 and #r2.estados <= 6, 'parado: só a batida de 1 s')
+  ok(#r2.setlists == 1 and r2.setlists[1].v == s.v, 'setlist repetido a cada 5 s, mesma versão')
+  ok(r2.estados[1].n == e.n + 1, 'a sequência cresce de 1 em 1')
+  c.D.marcar(); c.rodar(0.5)
+  ok(#receber(c).setlists == 0, 'marcar sem mudar nada não manda de novo')
+  c.sl.itens[1].nota = 'afinação em Ré 🎸'; c.D.marcar(); c.rodar(0.1)
+  local r3 = receber(c)
+  ok(#r3.setlists == 1 and r3.setlists[1].v > s.v and r3.motivos == 'setlist', 'editar sobe a versão e manda na hora')
+  ok(r3.limpo and r3.setlists[1].itens[1].nota == 'afinação em Ré 🎸', 'emoji vai e volta (par substituto)')
+end
+
+secao('MI Show: motivos')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'para' }, { 'Suspiro de Jó', 'para' } }, MS)
+  c.rodar(0.1); receber(c)
+  c.M.go(); c.rodar(0.5)
+  local r = receber(c)
+  ok(r.motivos == 'go' and r.ultimo.transporte == 'tocando', 'GO: ' .. r.motivos)
+  c.M.pausar_continuar(); c.rodar(0.3); r = receber(c)
+  ok(r.motivos == 'pausou' and r.ultimo.transporte == 'pausado', 'pausa: ' .. r.motivos)
+  c.M.pausar_continuar(); c.rodar(0.3); r = receber(c)
+  ok(r.motivos == 'continuou', 'continua: ' .. r.motivos)
+  c.M.parar(); c.rodar(0.3); r = receber(c)
+  ok(r.motivos == 'parou' and r.ultimo.atual.nome == 'Chuva de Tinta', 'parar no meio: ' .. r.motivos)
+  c.R.OnPlayButton(); c.rodar(0.3); r = receber(c)
+  ok(r.motivos == 'play', 'play pelo REAPER: ' .. r.motivos)
+  c.M.do_comeco(); c.rodar(0.3); r = receber(c)
+  ok(r.motivos == 'go', 'DO COMEÇO tocando: ' .. r.motivos)
+  c.ir_para_fim(1); c.rodar(2); r = receber(c)
+  ok(r.motivos == 'fim' and r.ultimo.atual.nome == 'Suspiro de Jó' and r.ultimo.atual.fim == 'ultima'
+    and r.ultimo.proxima == nil, 'fim natural: ' .. r.motivos)
+  c.M.anterior(); c.rodar(0.1); r = receber(c)
+  ok(r.motivos == 'troca', 'trocar parado: ' .. r.motivos)
+end
+
+secao('MI Show: emenda, contígua, loop e plano B')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer' }, { 'Suspiro de Jó' } }, MS)
+  c.M.go(); c.rodar(0.2); c.ir_para_fim(3); receber(c)
+  c.rodar(1); local r = receber(c)
+  ok(r.ultimo.armada and r.motivos == 'proxima', 'emenda armada: ' .. r.motivos)
+  c.rodar(3); r = receber(c)
+  ok(r.motivos == 'emenda' and r.ultimo.atual.nome == 'O Que Posso Fazer' and not r.ultimo.armada, 'emenda: ' .. r.motivos)
+
+  c = cenario({ { 'Movediça', 'segue' }, { 'Anestesiado' } }, MS)
+  c.M.go(); c.rodar(0.2); c.ir_para_fim(1); receber(c); c.rodar(2); r = receber(c)
+  ok(r.motivos == 'contigua' and r.ultimo.atual.nome == 'Anestesiado', 'contígua: ' .. r.motivos)
+
+  c = cenario({ { 'Chuva de Tinta', 'para', loop = true }, { 'Suspiro de Jó' } }, MS)
+  c.M.go(); c.rodar(0.2); c.ir_para_fim(1); r = receber(c)
+  ok(r.ultimo.atual.fim == 'loop', 'loop ligado aparece no fim da atual')
+  c.rodar(2); r = receber(c)
+  ok(r.motivos == 'loop', 'volta do loop: ' .. r.motivos)
+  c.M.alternar_loop(); c.rodar(0.1); r = receber(c)
+  ok(r.motivos == 'proxima' and r.ultimo.atual.fim == 'para', 'soltar o loop: ' .. r.motivos)
+
+  c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer' } }, { mishow = true, seek_quebrado = true })
+  c.M.go(); c.rodar(0.2); c.ir_para_fim(3); c.rodar(0.2); receber(c); c.rodar(4); r = receber(c)
+  ok(r.ultimo.transporte == 'tocando' and r.ultimo.atual.nome == 'O Que Posso Fazer' and r.motivos:find('emenda$'),
+    'plano B termina em emenda: ' .. r.motivos)
+
+  c = cenario({ { 'Chuva de Tinta' } }, MS)
+  c.S.cursor = 2500; c.R.OnPlayButton(); c.rodar(0.2); r = receber(c)
+  ok(r.ultimo.fora and r.ultimo.transporte == 'tocando', 'tocando fora do setlist')
+end
+
+secao('MI Show: posição velha no primeiro quadro do play')
+do
+  for _, velha in ipairs({ 2500, 1500 }) do   -- fora do setlist; dentro de outra música (Movediça)
+    local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' }, { 'Movediça' } }, { mishow = true, pos_velha = velha })
+    c.rodar(0.1); receber(c)
+    c.M.go(); c.rodar(0.5)
+    local r = receber(c)
+    local e = r.estados[1]
+    ok(r.motivos == 'go' and e.atual.nome == 'Chuva de Tinta' and not e.fora and math.abs(e.seg - 368.5) < 0.2,
+      ('GO sai uma vez só, com a música e a posição certas (velha = %d): %s'):format(velha, r.motivos))
+    c.M.do_comeco(); c.rodar(0.5); r = receber(c)
+    ok(r.motivos == 'go' and math.abs(r.estados[1].seg - 368.5) < 0.2, 'DO COMEÇO também: ' .. r.motivos)
+  end
+end
+
+secao('MI Show: saída ausente, voltando, e região apagada')
+do
+  local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' } }, MS)
+  c.S.saidas = { 'Outra' }
+  c.M.go(); c.rodar(3)
+  ok(#c.S.sysex == 0 and c.S.tocando, 'sem a saída, nada é mandado e o show toca')
+  ok(#c.MiShow.checar() == 0, 'quem nunca usou o MI Show não recebe aviso')
+  c.S.saidas = { 'Outra', 'Driver IAC MI Show' }; c.rodar(2.2)
+  local r = receber(c)
+  ok(#r.setlists == 1 and r.ultimo and r.ultimo.transporte == 'tocando', 'apareceu: manda setlist e estado')
+  c.S.saidas = {}; c.rodar(2.2)
+  ok(#c.MiShow.checar() == 1, 'sumiu: a checagem avisa')
+  c.S.saidas = { 'Outra', 'Driver IAC MI Show' }
+  c.sl.itens[2].guid, c.sl.itens[2].nome = '{X}', 'Sumiu'; c.D.marcar(); c.rodar(2.2)
+  r = receber(c)
+  ok(r.setlists[1].itens[2].nome == 'Sumiu' and r.setlists[1].itens[2].qn == nil and r.ultimo.proxima == nil,
+    'item sem região vai com qn nulo e não é a próxima')
 end
 
 local f = io.open(SAIDA, 'w')

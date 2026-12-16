@@ -12,6 +12,7 @@ local VERSAO = 1
 D.proj = nil
 D.dados = nil
 D.sujo = false
+D.revisao = 0            -- sobe a cada edição (o MI Show sabe que o setlist mudou)
 D.ultimo_salvo = 0
 D.erro = nil
 
@@ -68,10 +69,12 @@ function D.carregar(proj)
   end
   D.dados = normalizar(d)
   D.sujo = false
+  D.revisao = D.revisao + 1
 end
 
 function D.marcar()
   D.sujo = true
+  D.revisao = D.revisao + 1
 end
 
 function D.salvar()

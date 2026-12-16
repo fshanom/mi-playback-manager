@@ -4,6 +4,8 @@
 
 # fora do zip de instalação (empacotar.sh)
 CLAUDE.md export-ignore
+INTEGRACAO-MI-SHOW.md export-ignore
+PROTOCOLO-MI-SHOW.md export-ignore
 testes export-ignore
 empacotar.sh export-ignore
 .gitignore export-ignore

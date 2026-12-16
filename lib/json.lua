@@ -3,6 +3,8 @@
 
 local json = {}
 
+json.nulo = setmetatable({}, { __tostring = function() return 'null' end }) -- escreve null (nil some da tabela)
+
 local escapes = {
   ['"'] = '\\"', ['\\'] = '\\\\', ['\b'] = '\\b', ['\f'] = '\\f',
   ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t',
@@ -50,6 +52,7 @@ local function encode_table(t, seen)
 end
 
 encode = function(v, seen)
+  if v == json.nulo then return 'null' end
   local tv = type(v)
   if tv == 'nil' then return 'null'
   elseif tv == 'boolean' then return tostring(v)
@@ -57,7 +60,8 @@ encode = function(v, seen)
     if v ~= v or v == math.huge or v == -math.huge then return 'null' end
     if math.type(v) == 'integer' then return tostring(v) end
     if v % 1 == 0 and math.abs(v) < 1e15 then return string.format('%d', v) end
-    return string.format('%.17g', v)
+    local curto = string.format('%.15g', v)
+    return tonumber(curto) == v and curto or string.format('%.17g', v)
   elseif tv == 'string' then return encode_string(v)
   elseif tv == 'table' then return encode_table(v, seen)
   end
@@ -65,6 +69,19 @@ encode = function(v, seen)
 end
 
 function json.encode(v) return encode(v, {}) end
+
+-- Igual, só com bytes ASCII (SysEx exige < 0x80): o resto vira \uXXXX. Fora do ASCII só
+-- existe dentro de texto, então dá para trocar no JSON pronto.
+function json.encode_ascii(v)
+  local s = json.encode(v):gsub('[\xC2-\xF4][\x80-\xBF]+', function(c)
+    if utf8.len(c) ~= 1 then return nil end
+    local cp = utf8.codepoint(c)
+    if cp < 0x10000 then return string.format('\\u%04x', cp) end
+    cp = cp - 0x10000
+    return string.format('\\u%04x\\u%04x', 0xD800 + (cp >> 10), 0xDC00 + (cp & 0x3FF))
+  end)
+  return (s:gsub('[\x80-\xFF]', '\\ufffd'))   -- UTF-8 quebrado
+end
 
 -- decode -----------------------------------------------------------------
 

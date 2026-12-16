@@ -136,9 +136,16 @@ Tocando fora de qualquer música do setlist (passagem de som), ele não mexe em 
 
 ### Convivência com o MI Stage Designer
 
-O Stage Designer acompanha as regiões pelo nome, pela interface web do REAPER. O MI Playback
-não renomeia nem move regiões, então os dois funcionam juntos: a luz segue a música que o
-MI Playback disparou. Evite duas regiões com o mesmo nome (a checagem avisa).
+O MI Playback manda por MIDI a música atual, a próxima, pausa ou parada e o setlist inteiro, e o
+REAPER manda o clock: a luz segue a música disparada aqui. Sem isso, o Stage Designer usa a
+interface web do REAPER. As músicas são ligadas pelo nome da região: evite duas com o mesmo nome
+(a checagem avisa). Para ligar o MIDI, uma vez só:
+
+1. No Mac, *Configuração de Áudio e MIDI → Estúdio MIDI → Driver IAC*: crie a porta **MI Show**.
+2. No REAPER, *Preferences → MIDI Devices*: habilite a **saída** MI Show com *Send clock/SPP* e
+   deixe a **entrada** MI Show desligada.
+
+Sem essa saída nada muda no show. Se ela já foi usada e sumir, a checagem avisa.
 
 ## Desenvolvimento
 
@@ -154,6 +161,7 @@ lib/motor.lua             transporte do show: GO, parada, loop, emenda, plano B,
 lib/regioes.lua           lê as regiões (GUID, nome, número) e acha a região de cada item
 lib/dados.lua             setlists guardados no projeto (ProjExtState, JSON)
 lib/midi.lua              MIDI learn: lê as entradas, aprende e dispara os botões
+lib/mishow.lua            conta ao MI Stage Designer o estado do show e o setlist (SysEx na saída MI Show)
 lib/ui.lua                telas SHOW e MONTAR
 lib/tema.lua              cores e fontes da identidade
 lib/json.lua, util.lua    JSON mínimo; tempo, caixa alta com acento, uid

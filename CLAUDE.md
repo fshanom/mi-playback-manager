@@ -3,6 +3,9 @@
 Extensão do REAPER (Lua 5.4 + ReaImGui 0.9) para montar setlists e disparar o VS ao vivo.
 Cada região do projeto é uma música. Família `mi-*`; veja o README para o uso.
 
+**Em andamento:** integração com o MI Stage Designer por MIDI (clock + SysEx no IAC "MI Show").
+Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PROTOCOLO-MI-SHOW.md`.
+
 ## Idioma e tom
 - Tudo em **pt-BR**: código, variáveis, commits (`tipo(escopo): descrição`), UI e docs.
 - Textos da UI curtos; rótulos em caixa alta (fonte Demi).
@@ -24,6 +27,9 @@ Cada região do projeto é uma música. Família `mi-*`; veja o README para o us
   LOOP ligado durante a pausa.
 - Fim natural é detectado pela posição estimada (última vista + relógio × playrate), porque
   depois do stop o REAPER devolve o cursor para onde o play começou.
+- No 1º quadro depois do play o `GetPlayPosition2` ainda é o antigo: todo play do motor passa por
+  `tocar()`, e o `tick` espera a posição chegar perto do cursor (`M.play_desde`, até 0,25 s) antes de
+  decidir a música. O MI Show também espera.
 - Decisões usam `GetPlayPosition2` (bloco em processamento); a tela usa `GetPlayPosition`.
 - O estado do motor referencia itens por `uid` (o setlist pode ser reordenado tocando).
 - Parado, o motor não mexe em loop points (para não brigar com a edição/time selection);
@@ -56,6 +62,14 @@ Cada região do projeto é uma música. Família `mi-*`; veja o README para o us
 - Testar sem controlador: `StuffMIDIMessage(0, ...)` entra como "Virtual MIDI Keyboard".
 - MIDI de entrada é processado na thread de áudio: com `Audio_IsRunning() == 0` nada chega.
   `audiocloseinactive=1` fecha o áudio parado em segundo plano — a checagem avisa e desliga.
+
+## MI Show (lib/mishow.lua)
+- Só lê o motor; roda depois do `M.tick()` num `xpcall` próprio (se falhar, o show continua).
+- O `motivo` sai da comparação com o quadro anterior. O que só o motor sabe vem em
+  `M.dica_tocou` / `M.dica_parou` (GO, plano B, fim natural).
+- `n` e `v` partem de `os.time()*100`: reabrir a janela não faz a sequência voltar.
+- Toda edição do setlist precisa passar por `D.marcar()` (sobe `D.revisao`), senão não é mandada.
+- Na tabela, campo vazio é `json.nulo` (nil some do JSON).
 
 ## Instaladores e Windows
 - Mac/Windows mexem no `reaper.ini` só com o REAPER fechado (ele regrava ao fechar), só na

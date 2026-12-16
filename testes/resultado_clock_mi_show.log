@@ -1,0 +1,275 @@
+   0.003  escutando "Driver IAC MI Show" (gravando em /private/tmp/claude-501/-Users-fshanom-DEV/8c7f22f0-de4e-4457-8126-eac2fd710ed1/scratchpad/midi-teste.log). Ctrl+C para sair.
+   0.021  conectado em "Driver IAC MI Show"
+   2.090  ── inicio (mudos: master, Drums, Luz MIDI)
+   3.106  SPP → tempo 58.25 (estava em 0.00)
+   3.111  ── A: GO em A Tela, 20 s depois do inicio
+   3.245    [Reaper tocando em 27.559 s = tempo 58.33 | clock diz 58.25  ✓]
+   3.256  ▶ CONTINUE no tempo 58.25
+   3.767    [Reaper tocando em 28.070 s = tempo 59.41 | clock diz 59.37  ✓]
+   4.064    tempo   60  127.0 BPM  (clock varia até ±1.3 ms)
+   4.278    [Reaper tocando em 28.581 s = tempo 60.50 | clock diz 60.45  ✓]
+   4.789    [Reaper tocando em 29.092 s = tempo 61.58 | clock diz 61.54  ✓]
+   5.294    [Reaper tocando em 29.597 s = tempo 62.65 | clock diz 62.60  ✓]
+   5.811    [Reaper tocando em 30.113 s = tempo 63.74 | clock diz 63.70  ✓]
+   5.953    tempo   64  127.0 BPM  (clock varia até ±0.6 ms)
+   6.322    [Reaper tocando em 30.624 s = tempo 64.82 | clock diz 64.78  ✓]
+   6.827    [Reaper tocando em 31.129 s = tempo 65.89 | clock diz 65.85  ✓]
+   7.338    [Reaper tocando em 31.640 s = tempo 66.97 | clock diz 66.93  ✓]
+   7.843    tempo   68  127.0 BPM  (clock varia até ±0.3 ms)
+   7.848    [Reaper tocando em 32.151 s = tempo 68.05 | clock diz 68.01  ✓]
+   8.359    [Reaper tocando em 32.662 s = tempo 69.13 | clock diz 69.09  ✓]
+   8.867    [Reaper tocando em 33.167 s = tempo 70.20 | clock diz 70.17  ✓]
+   9.108  ── A: PARAR
+   9.108  ■ STOP no tempo 70.67
+   9.108  SPP → tempo 70.50 (estava em 70.67)
+   9.103  … clock parou de chegar (último no tempo 70.50)
+  10.610  ── B: GO de novo (continua de onde parou)
+  10.635  ▶ CONTINUE no tempo 70.50
+  10.641    [Reaper tocando em 33.360 s = tempo 70.61 | clock diz 70.50  ✗ errado por -0.11 tempos]
+  11.146    [Reaper tocando em 33.865 s = tempo 71.68 | clock diz 71.60  ✓]
+  11.336    tempo   72  127.0 BPM  (clock varia até ±0.7 ms)
+  11.657    [Reaper tocando em 34.376 s = tempo 72.76 | clock diz 72.68  ✓]
+  12.167    [Reaper tocando em 34.887 s = tempo 73.84 | clock diz 73.76  ✓]
+  12.678    [Reaper tocando em 35.398 s = tempo 74.92 | clock diz 74.84  ✓]
+  13.189    [Reaper tocando em 35.908 s = tempo 76.01 | clock diz 75.92  ✓]
+  13.226    tempo   76  127.0 BPM  (clock varia até ±0.7 ms)
+  13.607  ── C: PAUSA
+  13.613  ■ STOP no tempo 76.79
+  13.613  SPP → tempo 76.75 (estava em 76.79)
+  13.600  … clock parou de chegar (último no tempo 76.75)
+  15.109  ── C: CONTINUA
+  15.140    [Reaper tocando em 36.297 s = tempo 76.83 | clock diz 76.75  ✓]
+  15.140  ▶ CONTINUE no tempo 76.75
+  15.645    [Reaper tocando em 36.802 s = tempo 77.90 | clock diz 77.86  ✓]
+  16.156    [Reaper tocando em 37.313 s = tempo 78.98 | clock diz 78.94  ✓]
+  16.658    tempo   80  127.0 BPM  (clock varia até ±0.8 ms)
+  16.667    [Reaper tocando em 37.824 s = tempo 80.06 | clock diz 80.02  ✓]
+  17.177    [Reaper tocando em 38.335 s = tempo 81.14 | clock diz 81.10  ✓]
+  17.688    [Reaper tocando em 38.846 s = tempo 82.22 | clock diz 82.18  ✓]
+  18.106  ── C: PARAR
+  18.106  ■ STOP no tempo 83.04
+  18.106  SPP → tempo 83.00 (estava em 83.04)
+  18.095  … clock parou de chegar (último no tempo 83.00)
+  19.611  ── D: GO 8 s antes do fim de A Tela (emenda longe -> Chuva de Tinta)
+  19.639    [Reaper tocando em 352.945 s = tempo 747.07 | clock diz 83.00  ✗ errado por -664.07 tempos]
+  19.662  SPP → tempo 747.00 (estava em 83.00)
+  19.662  ▶ CONTINUE no tempo 747.00
+  20.122    tempo  748  127.0 BPM  (clock varia até ±0.6 ms)
+  20.149    [Reaper tocando em 353.427 s = tempo 748.09 | clock diz 748.06  ✓]
+  20.654    [Reaper tocando em 353.938 s = tempo 749.17 | clock diz 749.13  ✓]
+  21.165    [Reaper tocando em 354.448 s = tempo 750.25 | clock diz 750.21  ✓]
+  21.676    [Reaper tocando em 354.959 s = tempo 751.33 | clock diz 751.29  ✓]
+  22.012    tempo  752  127.0 BPM  (clock varia até ±0.5 ms)
+  22.187    [Reaper tocando em 355.470 s = tempo 752.41 | clock diz 752.37  ✓]
+  22.698    [Reaper tocando em 355.981 s = tempo 753.49 | clock diz 753.45  ✓]
+  23.209    [Reaper tocando em 356.492 s = tempo 754.57 | clock diz 754.53  ✓]
+  23.714    [Reaper tocando em 356.997 s = tempo 755.64 | clock diz 755.60  ✓]
+  23.902    tempo  756  127.0 BPM  (clock varia até ±1.0 ms)
+  24.225    [Reaper tocando em 357.508 s = tempo 756.72 | clock diz 756.68  ✓]
+  24.735    [Reaper tocando em 358.018 s = tempo 757.81 | clock diz 757.76  ✓]
+  25.246    [Reaper tocando em 358.529 s = tempo 758.89 | clock diz 758.85  ✓]
+  25.757    [Reaper tocando em 359.040 s = tempo 759.97 | clock diz 759.93  ✓]
+  25.792    tempo  760  127.0 BPM  (clock varia até ±0.3 ms)
+  26.268    [Reaper tocando em 359.551 s = tempo 761.05 | clock diz 761.01  ✓]
+  26.779    [Reaper tocando em 360.062 s = tempo 762.13 | clock diz 762.09  ✓]
+  27.289    [Reaper tocando em 360.567 s = tempo 763.20 | clock diz 763.17  ✓]
+  27.667  ■ STOP no tempo 763.96
+  27.667  SPP → tempo 780.00 (estava em 763.96)
+  27.667  ▶ CONTINUE no tempo 780.00
+  27.681    tempo  780  127.2 BPM  (clock varia até ±0.7 ms)
+  27.795    [Reaper tocando em 368.637 s = tempo 780.29 | clock diz 780.29  ✓]
+  27.965    tempo  780  130.3 BPM  (clock varia até ±2.3 ms)
+  28.306    [Reaper tocando em 369.148 s = tempo 781.42 | clock diz 781.41  ✓]
+  28.817    [Reaper tocando em 369.658 s = tempo 782.54 | clock diz 782.54  ✓]
+  29.327    [Reaper tocando em 370.169 s = tempo 783.66 | clock diz 783.66  ✓]
+  29.480    tempo  784  132.0 BPM  (clock varia até ±1.7 ms)
+  29.838    [Reaper tocando em 370.680 s = tempo 784.79 | clock diz 784.79  ✓]
+  30.349    [Reaper tocando em 371.191 s = tempo 785.91 | clock diz 785.91  ✓]
+  30.854    [Reaper tocando em 371.696 s = tempo 787.02 | clock diz 787.02  ✓]
+  31.298    tempo  788  132.0 BPM  (clock varia até ±1.2 ms)
+  31.365    [Reaper tocando em 372.207 s = tempo 788.15 | clock diz 788.15  ✓]
+  31.876    [Reaper tocando em 372.718 s = tempo 789.27 | clock diz 789.27  ✓]
+  32.387    [Reaper tocando em 373.228 s = tempo 790.39 | clock diz 790.39  ✓]
+  32.898    [Reaper tocando em 373.739 s = tempo 791.52 | clock diz 791.52  ✓]
+  33.118    tempo  792  131.7 BPM  (clock varia até ±0.9 ms)
+  33.408    [Reaper tocando em 374.250 s = tempo 792.64 | clock diz 792.64  ✓]
+  33.588  ── D: PARAR
+  33.588  ■ STOP no tempo 793.00
+  33.588  SPP → tempo 792.75 (estava em 793.00)
+  33.571  … clock parou de chegar (último no tempo 792.75)
+  35.087  ── E: GO 6 s antes do fim de Chuva de Tinta
+  35.115    [Reaper tocando em 651.595 s = tempo 1402.80 | clock diz 792.75  ✗ errado por -610.05 tempos]
+  35.127  SPP → tempo 1402.75 (estava em 792.75)
+  35.127  ▶ CONTINUE no tempo 1402.75
+  35.626    [Reaper tocando em 652.094 s = tempo 1403.90 | clock diz 1403.86  ✓]
+  35.691    tempo 1404  132.0 BPM  (clock varia até ±0.7 ms)
+  36.108  ── E: LOOP ligado
+  36.137    [Reaper tocando em 652.605 s = tempo 1405.02 | clock diz 1404.98  ✓]
+  36.648    [Reaper tocando em 653.116 s = tempo 1406.15 | clock diz 1406.10  ✓]
+  37.159    [Reaper tocando em 653.627 s = tempo 1407.27 | clock diz 1407.23  ✓]
+  37.509    tempo 1408  132.0 BPM  (clock varia até ±1.5 ms)
+  37.669    [Reaper tocando em 654.132 s = tempo 1408.38 | clock diz 1408.35  ✓]
+  38.174    [Reaper tocando em 654.642 s = tempo 1409.51 | clock diz 1409.46  ✓]
+  38.685    [Reaper tocando em 655.153 s = tempo 1410.63 | clock diz 1410.58  ✓]
+  39.196    [Reaper tocando em 655.664 s = tempo 1411.75 | clock diz 1411.71  ✓]
+  39.328    tempo 1412  131.9 BPM  (clock varia até ±0.6 ms)
+  39.707    [Reaper tocando em 656.175 s = tempo 1412.88 | clock diz 1412.83  ✓]
+  40.218    [Reaper tocando em 656.686 s = tempo 1414.00 | clock diz 1413.96  ✓]
+  40.729    [Reaper tocando em 657.197 s = tempo 1415.12 | clock diz 1415.08  ✓]
+  41.129  ■ STOP no tempo 1415.96
+  41.129  SPP → tempo 780.00 (estava em 1415.96)
+  41.129  ▶ CONTINUE no tempo 780.00
+  41.146    tempo  780  132.0 BPM  (clock varia até ±0.7 ms)
+  41.240    [Reaper tocando em 368.617 s = tempo 780.25 | clock diz 780.25  ✓]
+  41.745    [Reaper tocando em 369.122 s = tempo 781.36 | clock diz 781.36  ✓]
+  42.256    [Reaper tocando em 369.632 s = tempo 782.48 | clock diz 782.48  ✓]
+  42.766    [Reaper tocando em 370.143 s = tempo 783.61 | clock diz 783.61  ✓]
+  42.945    tempo  784  132.0 BPM  (clock varia até ±0.6 ms)
+  43.277    [Reaper tocando em 370.654 s = tempo 784.73 | clock diz 784.73  ✓]
+  43.788    [Reaper tocando em 371.165 s = tempo 785.85 | clock diz 785.85  ✓]
+  44.299    [Reaper tocando em 371.676 s = tempo 786.98 | clock diz 786.98  ✓]
+  44.763    tempo  788  132.2 BPM  (clock varia até ±0.8 ms)
+  44.804    [Reaper tocando em 372.181 s = tempo 788.09 | clock diz 788.09  ✓]
+  45.106  ── E: LOOP desligado + PARAR
+  45.106  ■ STOP no tempo 788.75
+  45.106  SPP → tempo 1402.75 (estava em 788.75)
+  45.112  SPP → tempo 788.50 (estava em 1402.75)
+  45.104  … clock parou de chegar (último no tempo 788.50)
+  46.614  ── F: GO 5 s antes do fim de Chuva de Tinta (para no fim)
+  46.638    [Reaper tocando em 652.595 s = tempo 1405.00 | clock diz 788.50  ✗ errado por -616.50 tempos]
+  46.644  SPP → tempo 1405.00 (estava em 788.50)
+  46.644  ▶ CONTINUE no tempo 1405.00
+  47.149    [Reaper tocando em 653.100 s = tempo 1406.11 | clock diz 1406.15  ✓]
+  47.654    [Reaper tocando em 653.605 s = tempo 1407.22 | clock diz 1407.26  ✓]
+  47.989    tempo 1408  132.0 BPM  (clock varia até ±0.4 ms)
+  48.165    [Reaper tocando em 654.116 s = tempo 1408.35 | clock diz 1408.39  ✓]
+  48.676    [Reaper tocando em 654.627 s = tempo 1409.47 | clock diz 1409.51  ✓]
+  49.187    [Reaper tocando em 655.137 s = tempo 1410.59 | clock diz 1410.64  ✓]
+  49.698    [Reaper tocando em 655.648 s = tempo 1411.72 | clock diz 1411.76  ✓]
+  49.807    tempo 1412  131.9 BPM  (clock varia até ±0.4 ms)
+  50.208    [Reaper tocando em 656.159 s = tempo 1412.84 | clock diz 1412.88  ✓]
+  50.719    [Reaper tocando em 656.664 s = tempo 1413.95 | clock diz 1414.01  ✓]
+  51.228    [Reaper tocando em 657.175 s = tempo 1415.08 | clock diz 1415.12  ✓]
+  51.625    tempo 1416  132.0 BPM  (clock varia até ±0.3 ms)
+  51.648  ■ STOP no tempo 1416.04
+  51.648  SPP → tempo 1432.00 (estava em 1416.04)
+  51.644  … clock parou de chegar (último no tempo 1432.00)
+  54.586  ── F: depois do fim (o REAPER deve ter parado sozinho)
+  55.620  ── G: play do REAPER 8 s antes do fim de Movedica (emenda contigua)
+  55.620    [Reaper tocando em 3.959 s = tempo 8.38 | clock diz 1432.00  ✗ errado por 1423.62 tempos]
+  55.735  SPP → tempo 3675.25 (estava em 1432.00)
+  55.735  ▶ CONTINUE no tempo 3675.25
+  55.893    tempo 3675  95.1 BPM  (clock varia até ±2.4 ms)
+  56.118    [Reaper tocando em 1641.524 s = tempo 3675.94 | clock diz 3675.90  ✓]
+  56.182    tempo 3676  95.0 BPM  (clock varia até ±2.4 ms)
+  56.629    [Reaper tocando em 1642.035 s = tempo 3676.75 | clock diz 3676.71  ✓]
+  57.135    [Reaper tocando em 1642.540 s = tempo 3677.55 | clock diz 3677.51  ✓]
+  57.645    [Reaper tocando em 1643.051 s = tempo 3678.36 | clock diz 3678.32  ✓]
+  58.156    [Reaper tocando em 1643.562 s = tempo 3679.17 | clock diz 3679.12  ✓]
+  58.667    [Reaper tocando em 1644.073 s = tempo 3679.97 | clock diz 3679.93  ✓]
+  58.709    tempo 3680  95.0 BPM  (clock varia até ±0.7 ms)
+  59.177    [Reaper tocando em 1644.584 s = tempo 3680.78 | clock diz 3680.74  ✓]
+  59.688    [Reaper tocando em 1645.095 s = tempo 3681.59 | clock diz 3681.55  ✓]
+  60.199    [Reaper tocando em 1645.605 s = tempo 3682.40 | clock diz 3682.36  ✓]
+  60.709    [Reaper tocando em 1646.110 s = tempo 3683.20 | clock diz 3683.17  ✓]
+  61.215    [Reaper tocando em 1646.621 s = tempo 3684.01 | clock diz 3683.97  ✓]
+  61.235    tempo 3684  95.0 BPM  (clock varia até ±1.0 ms)
+  61.726    [Reaper tocando em 1647.132 s = tempo 3684.82 | clock diz 3684.78  ✓]
+  62.237    [Reaper tocando em 1647.643 s = tempo 3685.63 | clock diz 3685.58  ✓]
+  62.748    [Reaper tocando em 1648.154 s = tempo 3686.44 | clock diz 3686.39  ✓]
+  63.258    [Reaper tocando em 1648.665 s = tempo 3687.24 | clock diz 3687.20  ✓]
+  63.755    tempo 3688  96.0 BPM  (clock varia até ±6.4 ms)
+  63.771    [Reaper tocando em 1649.175 s = tempo 3688.07 | clock diz 3688.03  ✓]
+  63.813    tempo 3688  99.3 BPM  (clock varia até ±5.7 ms)
+  63.872    tempo 3688  102.7 BPM  (clock varia até ±4.9 ms)
+  63.931    tempo 3688  106.7 BPM  (clock varia até ±4.0 ms)
+  63.989    tempo 3688  110.4 BPM  (clock varia até ±3.8 ms)
+  64.048    tempo 3688  114.8 BPM  (clock varia até ±4.6 ms)
+  64.106    tempo 3688  119.3 BPM  (clock varia até ±5.4 ms)
+  64.146    tempo 3688  122.6 BPM  (clock varia até ±6.0 ms)
+  64.184    tempo 3688  126.2 BPM  (clock varia até ±6.4 ms)
+  64.274    [Reaper tocando em 1649.680 s = tempo 3689.15 | clock diz 3689.11  ✓]
+  64.785    [Reaper tocando em 1650.191 s = tempo 3690.24 | clock diz 3690.20  ✓]
+  65.296    [Reaper tocando em 1650.702 s = tempo 3691.33 | clock diz 3691.29  ✓]
+  65.630    tempo 3692  128.0 BPM  (clock varia até ±1.8 ms)
+  65.807    [Reaper tocando em 1651.213 s = tempo 3692.42 | clock diz 3692.38  ✓]
+  66.318    [Reaper tocando em 1651.724 s = tempo 3693.51 | clock diz 3693.47  ✓]
+  66.829    [Reaper tocando em 1652.235 s = tempo 3694.60 | clock diz 3694.56  ✓]
+  67.345    [Reaper tocando em 1652.751 s = tempo 3695.70 | clock diz 3695.66  ✓]
+  67.505    tempo 3696  128.3 BPM  (clock varia até ±0.8 ms)
+  67.606  ── G: PARAR
+  67.606  ■ STOP no tempo 3696.21
+  67.606  SPP → tempo 3696.00 (estava em 3696.21)
+  67.602  … clock parou de chegar (último no tempo 3696.00)
+  69.110  ── H: play 8 s antes do fim de Suspenso (emenda longe, depois do tempo 4096)
+  69.110    [Reaper tocando em 1654.516 s = tempo 3699.47 | clock diz 3696.00  ✗ errado por -3.47 tempos]
+  69.145  SPP → tempo 858.50 (estava em 3696.00)
+  69.145  ▶ CONTINUE no tempo 858.50
+  69.615    [Reaper tocando em 2236.101 s = tempo 4955.56 | clock diz 859.56  ✗ errado por -4096.00 tempos]
+  69.819    tempo  860  130.5 BPM  (clock varia até ±2.0 ms)
+  70.126    [Reaper tocando em 2236.612 s = tempo 4956.68 | clock diz 860.68  ✗ errado por -4096.00 tempos]
+  70.637    [Reaper tocando em 2237.123 s = tempo 4957.79 | clock diz 861.79  ✗ errado por -4096.00 tempos]
+  71.148    [Reaper tocando em 2237.634 s = tempo 4958.91 | clock diz 862.91  ✗ errado por -4096.00 tempos]
+  71.649    tempo  864  131.0 BPM  (clock varia até ±0.9 ms)
+  71.659    [Reaper tocando em 2238.144 s = tempo 4960.02 | clock diz 864.02  ✗ errado por -4096.00 tempos]
+  72.169    [Reaper tocando em 2238.655 s = tempo 4961.14 | clock diz 865.14  ✗ errado por -4096.00 tempos]
+  72.679    [Reaper tocando em 2239.160 s = tempo 4962.24 | clock diz 866.25  ✗ errado por -4095.99 tempos]
+  73.185    [Reaper tocando em 2239.671 s = tempo 4963.35 | clock diz 867.35  ✗ errado por -4096.00 tempos]
+  73.481    tempo  868  131.0 BPM  (clock varia até ±0.5 ms)
+  73.696    [Reaper tocando em 2240.182 s = tempo 4964.47 | clock diz 868.47  ✗ errado por -4096.00 tempos]
+  74.207    [Reaper tocando em 2240.693 s = tempo 4965.59 | clock diz 869.58  ✗ errado por -4096.00 tempos]
+  74.718    [Reaper tocando em 2241.204 s = tempo 4966.70 | clock diz 870.70  ✗ errado por -4096.00 tempos]
+  75.229    [Reaper tocando em 2241.714 s = tempo 4967.82 | clock diz 871.82  ✗ errado por -4096.00 tempos]
+  75.313    tempo  872  131.0 BPM  (clock varia até ±0.6 ms)
+  75.734    [Reaper tocando em 2242.220 s = tempo 4968.92 | clock diz 872.92  ✗ errado por -4096.00 tempos]
+  76.248    [Reaper tocando em 2242.730 s = tempo 4970.03 | clock diz 874.04  ✗ errado por -4095.99 tempos]
+  76.755    [Reaper tocando em 2243.241 s = tempo 4971.15 | clock diz 875.15  ✗ errado por -4096.00 tempos]
+  77.145    tempo  876  131.0 BPM  (clock varia até ±0.2 ms)
+  77.150  ■ STOP no tempo 876.00
+  77.150  SPP → tempo 884.00 (estava em 876.00)
+  77.150  ▶ CONTINUE no tempo 884.00
+  77.163    tempo  884  131.2 BPM  (clock varia até ±0.6 ms)
+  77.266    [Reaper tocando em 2247.416 s = tempo 4980.27 | clock diz 884.27  ✗ errado por -4096.00 tempos]
+  77.439    tempo  884  134.3 BPM  (clock varia até ±2.0 ms)
+  77.777    [Reaper tocando em 2247.927 s = tempo 4981.43 | clock diz 885.43  ✗ errado por -4096.00 tempos]
+  78.288    [Reaper tocando em 2248.438 s = tempo 4982.59 | clock diz 886.59  ✗ errado por -4096.00 tempos]
+  78.799    [Reaper tocando em 2248.949 s = tempo 4983.75 | clock diz 887.75  ✗ errado por -4096.00 tempos]
+  78.910    tempo  888  136.0 BPM  (clock varia até ±0.7 ms)
+  79.304    [Reaper tocando em 2249.454 s = tempo 4984.89 | clock diz 888.89  ✗ errado por -4096.00 tempos]
+  79.815    [Reaper tocando em 2249.965 s = tempo 4986.05 | clock diz 890.05  ✗ errado por -4096.00 tempos]
+  80.325    [Reaper tocando em 2250.475 s = tempo 4987.21 | clock diz 891.21  ✗ errado por -4096.00 tempos]
+  80.674    tempo  892  136.0 BPM  (clock varia até ±0.4 ms)
+  80.842    [Reaper tocando em 2250.992 s = tempo 4988.38 | clock diz 892.38  ✗ errado por -4096.00 tempos]
+  81.347    [Reaper tocando em 2251.497 s = tempo 4989.52 | clock diz 893.52  ✗ errado por -4096.00 tempos]
+  81.858    [Reaper tocando em 2252.008 s = tempo 4990.68 | clock diz 894.68  ✗ errado por -4096.00 tempos]
+  82.369    [Reaper tocando em 2252.519 s = tempo 4991.84 | clock diz 895.84  ✗ errado por -4096.00 tempos]
+  82.439    tempo  896  136.0 BPM  (clock varia até ±0.2 ms)
+  82.607  ── H: PARAR
+  82.607  ■ STOP no tempo 896.38
+  82.607  SPP → tempo 896.25 (estava em 896.38)
+  82.605  … clock parou de chegar (último no tempo 896.25)
+  84.106  SPP → tempo 2214.75 (estava em 896.25)
+  84.112  ── I: play em O Insensato (tempo ~10400)
+  84.112    [Reaper tocando em 2254.260 s = tempo 4995.79 | clock diz 2214.75  ✗ errado por -2781.04 tempos]
+  84.139  ▶ CONTINUE no tempo 2214.75
+  84.240    tempo 2215  148.8 BPM  (clock varia até ±0.1 ms)
+  84.615    [Reaper tocando em 4616.791 s = tempo 10408.01 | clock diz 2215.97  ✗ errado por -8192.04 tempos]
+  84.626    tempo 2216  149.0 BPM  (clock varia até ±0.5 ms)
+  85.126    [Reaper tocando em 4617.302 s = tempo 10409.28 | clock diz 2217.24  ✗ errado por -8192.04 tempos]
+  85.637    [Reaper tocando em 4617.813 s = tempo 10410.55 | clock diz 2218.51  ✗ errado por -8192.04 tempos]
+  86.148    [Reaper tocando em 4618.323 s = tempo 10411.82 | clock diz 2219.78  ✗ errado por -8192.04 tempos]
+  86.237    tempo 2220  149.0 BPM  (clock varia até ±1.3 ms)
+  86.659    [Reaper tocando em 4618.834 s = tempo 10413.09 | clock diz 2221.05  ✗ errado por -8192.04 tempos]
+  87.164    [Reaper tocando em 4619.339 s = tempo 10414.34 | clock diz 2222.30  ✗ errado por -8192.04 tempos]
+  87.680    [Reaper tocando em 4619.850 s = tempo 10415.61 | clock diz 2223.58  ✗ errado por -8192.03 tempos]
+  87.848    tempo 2224  148.9 BPM  (clock varia até ±0.4 ms)
+  88.186    [Reaper tocando em 4620.361 s = tempo 10416.88 | clock diz 2224.84  ✗ errado por -8192.04 tempos]
+  88.697    [Reaper tocando em 4620.872 s = tempo 10418.15 | clock diz 2226.11  ✗ errado por -8192.04 tempos]
+  89.207    [Reaper tocando em 4621.383 s = tempo 10419.42 | clock diz 2227.38  ✗ errado por -8192.04 tempos]
+  89.459    tempo 2228  149.0 BPM  (clock varia até ±0.7 ms)
+  89.596  ── I: PARAR
+  89.596  ■ STOP no tempo 2228.33
+  89.596  SPP → tempo 2228.25 (estava em 2228.33)
+  89.593  … clock parou de chegar (último no tempo 2228.25)
+  91.100  ── fim
+  91.100  SPP → tempo 16.00 (estava em 2228.25)
