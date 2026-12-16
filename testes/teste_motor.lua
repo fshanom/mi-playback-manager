@@ -1,0 +1,415 @@
+-- Testes do motor contra um transporte simulado (não toca no REAPER de verdade).
+--
+-- Rodar: Actions > Load ReaScript... > este arquivo, ou pelo terminal:
+--   /Applications/REAPER.app/Contents/MacOS/REAPER -nonewinst testes/teste_motor.lua
+-- O resultado vai para testes/resultado.txt.
+
+local BASE = debug.getinfo(1, 'S').source:match('^@(.*[/\\])') .. '../'
+local SAIDA = BASE .. 'testes/resultado.txt'
+
+-- REAPER simulado -------------------------------------------------------------------
+
+local function novo_reaper(regioes, opcoes)
+  opcoes = opcoes or {}
+  local S = {
+    t = 1000, tocando = false, pausado = false, pos = 0, cursor = 0,
+    ls = 0, le = 0, rep = false,
+    stopendofloop = opcoes.stopendofloop == nil and 1 or opcoes.stopendofloop,
+    smoothseek = opcoes.smoothseek or 3,
+    seek_quebrado = opcoes.seek_quebrado or false,
+    pendente = nil,        -- { alvo, quando }
+    ext = {},
+    mudancas = 1,
+    log = {},
+  }
+  local R = {}
+
+  local function regiao_em(pos)
+    for _, r in ipairs(regioes) do
+      if pos >= r.ini and pos < r.fim then return r end
+    end
+  end
+
+  function R.EnumProjectMarkers3(_, i)
+    local r = regioes[i + 1]
+    if not r then return 0 end
+    return 1, true, r.ini, r.fim, r.nome, r.idx, 0
+  end
+  function R.GetSetProjectInfo_String(_, chave)
+    local i = tonumber(chave:match('MARKER_GUID:(%d+)'))
+    local r = i and regioes[i + 1]
+    return r ~= nil, r and ('{G' .. r.idx .. '}') or ''
+  end
+  function R.GetProjectStateChangeCount() return S.mudancas end
+  function R.ColorFromNative() return 0, 0, 0 end
+
+  function R.GetPlayState()
+    return (S.tocando and 1 or 0) | (S.pausado and 2 or 0)
+  end
+  function R.GetPlayPosition() return S.pos end
+  function R.GetPlayPosition2() return S.pos end
+  function R.GetCursorPosition() return S.cursor end
+  function R.SetEditCurPos(t) S.cursor = t end
+  function R.OnPlayButton()
+    if not S.tocando then S.pos = S.cursor end
+    S.tocando, S.pausado = true, false
+    S.log[#S.log + 1] = ('play @%.2f'):format(S.pos)
+  end
+  function R.OnStopButton()
+    if S.tocando then S.log[#S.log + 1] = ('stop @%.2f'):format(S.pos) end
+    S.tocando, S.pausado, S.pendente = false, false, nil
+  end
+  function R.OnPauseButton()
+    if S.tocando then S.tocando, S.pausado = false, true
+    elseif S.pausado then S.tocando, S.pausado = true, false end
+  end
+  function R.GetSet_LoopTimeRange2(_, set, _, a, b)
+    if set then S.ls, S.le = a, b end
+    return S.ls, S.le
+  end
+  function R.GetSetRepeat(v)
+    if v == 0 then S.rep = false elseif v == 1 then S.rep = true end
+    return S.rep and 1 or 0
+  end
+  function R.GoToRegion(_, idx)
+    local alvo
+    for _, r in ipairs(regioes) do if r.idx == idx then alvo = r end end
+    local atual = regiao_em(S.pos)
+    -- medido no REAPER 7.66: GoToRegion para a região que começa onde a atual termina não faz nada
+    local contigua = alvo and atual and math.abs(alvo.ini - atual.fim) < 1e-6
+    if alvo and atual and not S.seek_quebrado and not contigua then
+      S.pendente = { alvo = alvo.ini, quando = atual.fim }
+    end
+    S.log[#S.log + 1] = ('GoToRegion(%d) @%.2f'):format(idx, S.pos)
+  end
+  function R.SetExtState(sec, k, v) S.ext[sec .. k] = v end
+  function R.GetExtState(sec, k) return S.ext[sec .. k] or '' end
+  function R.SNM_GetIntConfigVar(nome, padrao)
+    if nome == 'stopendofloop' then return S.stopendofloop end
+    if nome == 'smoothseek' then return S.smoothseek end
+    return padrao
+  end
+  function R.SNM_SetIntConfigVar(nome, v) S[nome] = v; return true end
+  function R.get_config_var_string() return false, '' end
+  function R.TimeMap_GetTimeSigAtTime() return 4, 4, 120 end
+  function R.time_precise() return S.t end
+  function R.Master_GetPlayRate() return 1 end
+
+  -- avança o tempo do transporte simulado (como o motor de áudio do REAPER)
+  function S.avancar(dt)
+    S.t = S.t + dt
+    if not S.tocando then return end
+    local novo = S.pos + dt
+    if S.pendente and S.pos < S.pendente.quando and novo >= S.pendente.quando then
+      S.log[#S.log + 1] = ('seek %.2f -> %.2f'):format(S.pendente.quando, S.pendente.alvo)
+      novo = S.pendente.alvo + (novo - S.pendente.quando)
+      S.pendente = nil
+    elseif S.le > S.ls and S.pos < S.le and novo >= S.le then
+      if S.rep then
+        novo = S.ls + (novo - S.le)
+        S.log[#S.log + 1] = ('loop %.2f -> %.2f'):format(S.le, S.ls)
+      elseif S.stopendofloop == 1 then
+        S.pos = S.le
+        S.log[#S.log + 1] = ('fim do loop: stop @%.2f'):format(S.le)
+        S.tocando = false
+        return
+      end
+    end
+    S.pos = novo
+  end
+
+  setmetatable(R, { __index = function(_, k) error('reaper.' .. k .. ' não simulado', 2) end })
+  return R, S
+end
+
+-- carrega os módulos com o REAPER simulado ------------------------------------------
+
+local function carregar(reaper_falso)
+  local env = setmetatable({ reaper = reaper_falso }, { __index = _G })
+  local cache = {}
+  env.require = function(nome)
+    if cache[nome] then return cache[nome] end
+    local fn = assert(loadfile(BASE .. 'lib/' .. nome .. '.lua', 't', env))
+    cache[nome] = fn()
+    return cache[nome]
+  end
+  return env.require
+end
+
+-- regiões reais da sessão Show OQPF (recorte)
+local REGIOES = {
+  { idx = 2, nome = 'Chuva de Tinta', ini = 368.504, fim = 657.595 },
+  { idx = 3, nome = 'Suspiro de Jó', ini = 664.868, fim = 944.592 },
+  { idx = 4, nome = 'O Que Posso Fazer', ini = 949.557, fim = 1207.012 },
+  { idx = 6, nome = 'Movediça', ini = 1442.843, fim = 1649.141 },
+  { idx = 7, nome = 'Anestesiado', ini = 1649.141, fim = 1926.641 },
+  { idx = 15, nome = 'Memórias Idôneas', ini = 3937.827, fim = 4144.444 },
+}
+
+-- mini framework ---------------------------------------------------------------------
+
+local linhas, falhas, total = {}, 0, 0
+local function ok(cond, desc)
+  total = total + 1
+  if not cond then falhas = falhas + 1 end
+  linhas[#linhas + 1] = (cond and '  ok    ' or '  FALHA ') .. desc
+end
+local function secao(t) linhas[#linhas + 1] = '\n' .. t end
+
+-- monta um cenário: setlist com as regiões pedidas (por nome) e transições
+local function cenario(itens, opcoes)
+  local R, S = novo_reaper(REGIOES, opcoes)
+  local req = carregar(R)
+  local Rg, D, M = req('regioes'), req('dados'), req('motor')
+  Rg.atualizar(0)
+  D.dados = { setlists = {} }
+  local sl = { id = 'x', nome = 'teste', alvo_min = 0, pausa_padrao = 15, itens = {} }
+  for _, spec in ipairs(itens) do
+    local r = Rg.por_nome[spec[1]]
+    local it = D.item_da_regiao(r)
+    it.transicao = spec[2] or 'para'
+    it.loop = spec.loop or false
+    it.pular = spec.pular or false
+    sl.itens[#sl.itens + 1] = it
+  end
+  M.restaurar('teste')
+  M.definir(sl)
+  local function nome_atual() local i = M.idx_atual(); return i and M.lista[i].it.nome end
+  -- roda `seg` segundos de show a 30 quadros/s
+  local function rodar(seg)
+    local dt = 1 / 30
+    for _ = 1, math.floor(seg / dt + 0.5) do
+      S.avancar(dt)
+      M.definir(sl)
+      M.tick()
+    end
+  end
+  -- pula o transporte para perto do fim da música atual (para não simular 5 minutos)
+  local function ir_para_fim(antes)
+    local r = M.lista[M.idx_atual()].r
+    S.pos = r.fim - antes
+  end
+  return { R = R, S = S, M = M, D = D, Rg = Rg, sl = sl, rodar = rodar, atual = nome_atual, ir_para_fim = ir_para_fim }
+end
+
+-- testes -----------------------------------------------------------------------------
+
+secao('PARA: o REAPER para no fim e a próxima fica pronta')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'para' }, { 'Suspiro de Jó', 'para' } })
+  c.M.go()
+  ok(c.S.tocando, 'GO começa a tocar')
+  ok(math.abs(c.S.pos - 368.504) < 1e-6, 'GO toca do início da região')
+  c.rodar(0.2)
+  ok(c.S.ls == 368.504 and c.S.le == 657.595 and not c.S.rep, 'loop points = região, repeat desligado')
+  c.ir_para_fim(2); c.rodar(3)
+  ok(not c.S.tocando, 'parou sozinho no fim da região')
+  ok(math.abs(c.S.pos - 657.595) < 1e-6, 'parou exatamente no fim (657.595)')
+  ok(c.atual() == 'Suspiro de Jó', 'a próxima virou a atual')
+  ok(math.abs(c.S.cursor - 664.868) < 1e-6, 'cursor no início da próxima')
+  ok(c.M.tocadas[c.sl.itens[1].uid] == true, 'primeira marcada como tocada')
+  c.M.go(); c.rodar(0.2)
+  ok(c.S.tocando and c.atual() == 'Suspiro de Jó', 'segundo GO toca a próxima')
+end
+
+secao('EMENDA: entra na próxima sem parar (regiões separadas na timeline)')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer', 'para' } })
+  c.M.go(); c.rodar(0.2)
+  ok(c.S.ls == 368.504 and c.S.le == 657.595 and not c.S.rep, 'emenda: loop points na região (rede de segurança)')
+  ok(c.M.armado_uid == nil, 'ainda não armou (longe do fim)')
+  c.ir_para_fim(3); c.rodar(1.6)
+  ok(c.M.armado_uid ~= nil, 'armou a emenda nos últimos segundos')
+  ok(c.M.emenda_travada(), 'emenda armada trava a troca para PARA')
+  local seeks = 0
+  for _, l in ipairs(c.S.log) do if l:find('GoToRegion') then seeks = seeks + 1 end end
+  ok(seeks == 1, 'pediu GoToRegion uma vez só')
+  c.rodar(2)
+  ok(c.S.tocando, 'continua tocando depois do fim da região')
+  ok(c.atual() == 'O Que Posso Fazer', 'a atual agora é a próxima')
+  ok(c.S.pos > 949.557 and c.S.pos < 952, 'posição dentro do começo da próxima')
+  ok(c.S.ls == 949.557 and c.S.le == 1207.012, 'loop points já na nova música (para no fim)')
+  ok(not c.S.rep, 'repeat desligado')
+end
+
+secao('EMENDA contígua (Movediça -> Anestesiado): não precisa pular')
+do
+  local c = cenario({ { 'Movediça', 'segue' }, { 'Anestesiado', 'para' } })
+  c.M.go(); c.ir_para_fim(3); c.rodar(5)
+  local seeks = 0
+  for _, l in ipairs(c.S.log) do if l:find('GoToRegion') then seeks = seeks + 1 end end
+  ok(seeks == 0, 'nenhum GoToRegion (a timeline já emenda)')
+  ok(c.S.tocando and c.atual() == 'Anestesiado', 'seguiu para Anestesiado tocando')
+end
+
+secao('LOOP: repete a região e solta')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'para', loop = true }, { 'Suspiro de Jó', 'para' } })
+  c.M.go(); c.rodar(0.2)
+  ok(c.M.loop and c.S.rep, 'música com loop começa com repeat ligado')
+  c.ir_para_fim(1); c.rodar(2)
+  ok(c.S.tocando and c.atual() == 'Chuva de Tinta', 'voltou para o início da mesma música')
+  ok(c.S.pos < 370, 'posição de volta no começo')
+  c.M.alternar_loop(); c.rodar(0.1)
+  ok(not c.S.rep, 'soltar o loop desliga o repeat')
+  c.ir_para_fim(1); c.rodar(2)
+  ok(not c.S.tocando and c.atual() == 'Suspiro de Jó', 'depois de soltar, para no fim e prepara a próxima')
+end
+
+secao('LOOP numa música de EMENDA: solta e emenda')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer', 'para' } })
+  c.M.go(); c.M.alternar_loop(); c.rodar(0.1)
+  ok(c.S.rep and c.S.le > c.S.ls, 'loop ligado: loop points na região e repeat')
+  c.ir_para_fim(1); c.rodar(2)
+  ok(c.atual() == 'Chuva de Tinta' and c.S.tocando, 'repetiu')
+  c.M.alternar_loop()
+  c.ir_para_fim(3); c.rodar(4)
+  ok(c.S.tocando and c.atual() == 'O Que Posso Fazer', 'soltou e emendou na próxima')
+end
+
+secao('LOOP apertado depois da emenda armada (medido: o seek venceria o repeat)')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer', 'para' } })
+  c.M.go(); c.ir_para_fim(3); c.rodar(0.5)
+  ok(c.M.armado_real, 'emenda armada')
+  c.M.alternar_loop(); c.rodar(0.1)
+  local rearmou = false
+  for _, l in ipairs(c.S.log) do if l:find('GoToRegion%(2%)') then rearmou = true end end
+  ok(rearmou, 're-armou para o início da própria música')
+  c.rodar(3)
+  ok(c.S.tocando and c.atual() == 'Chuva de Tinta' and c.S.pos < 372, 'repetiu em vez de emendar')
+  ok(not c.M.armado_real, 'depois da volta, nada pendente')
+  c.M.alternar_loop()
+  c.ir_para_fim(3); c.rodar(4)
+  ok(c.S.tocando and c.atual() == 'O Que Posso Fazer', 'soltou o loop e emendou')
+end
+
+secao('Script travado antes de armar a emenda')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer', 'para' }, { 'Suspiro de Jó', 'para' } })
+  c.M.go(); c.rodar(0.2)
+  c.ir_para_fim(4.5); c.rodar(1 / 30)            -- último quadro visto: 4,5 s antes do fim
+  for _ = 1, 150 do c.S.avancar(1 / 30) end   -- 5 s sem o script rodar
+  ok(not c.S.tocando and math.abs(c.S.pos - 657.595) < 1e-6,
+    'o REAPER parou no fim (não seguiu pela timeline para outra música)')
+  c.rodar(0.5)
+  ok(c.S.tocando and c.atual() == 'O Que Posso Fazer', 'ao voltar, o plano B entra na próxima')
+  ok(#c.M.avisos == 1, 'e avisa')
+end
+
+secao('Escolher a próxima na mão durante o show')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'para' }, { 'Suspiro de Jó', 'para' }, { 'Memórias Idôneas', 'para' } })
+  c.M.go(); c.rodar(0.2)
+  c.M.selecionar(3)
+  ok(c.M.idx_proxima() == 3, 'clicar numa música tocando = vira a próxima')
+  ok(c.atual() == 'Chuva de Tinta', 'a atual não muda')
+  c.ir_para_fim(1); c.rodar(2)
+  ok(c.atual() == 'Memórias Idôneas', 'no fim, pulou para a escolhida')
+  ok(c.M.tocadas[c.sl.itens[2].uid] == nil, 'a pulada não conta como tocada')
+end
+
+secao('Setas durante o show mudam a próxima; parado mudam a atual')
+do
+  local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' }, { 'O Que Posso Fazer' } })
+  c.M.proxima()
+  ok(c.atual() == 'Suspiro de Jó', 'parado: → avança a atual')
+  c.M.anterior()
+  ok(c.atual() == 'Chuva de Tinta', 'parado: ← volta')
+  c.M.go(); c.rodar(0.1)
+  c.M.proxima()
+  ok(c.M.idx_proxima() == 3, 'tocando: → passa a próxima para a 3ª')
+  c.M.anterior()
+  ok(c.M.idx_proxima() == 2, 'tocando: ← volta a próxima para a 2ª')
+  c.M.anterior()
+  ok(c.M.idx_proxima() == 2, 'tocando: ← não escolhe a própria música atual')
+end
+
+secao('Parar no meio não avança')
+do
+  local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' } })
+  c.M.go(); c.rodar(10)
+  c.M.parar(); c.rodar(0.1)
+  ok(not c.S.tocando and c.atual() == 'Chuva de Tinta', 'continua na mesma música')
+end
+
+secao('Pular e região faltando')
+do
+  local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó', pular = true }, { 'O Que Posso Fazer' } })
+  ok(c.M.idx_proxima() == 3, 'a próxima ignora a música marcada para pular')
+  c.sl.itens[3].guid = '{nao-existe}'; c.sl.itens[3].nome = 'Música apagada'
+  c.M.definir(c.sl)
+  ok(c.M.idx_proxima() == nil, 'região apagada não entra na sequência')
+  local ch = c.M.checar()
+  local achou = false
+  for _, a in ipairs(ch) do if a.texto:find('não encontrada') then achou = true end end
+  ok(achou, 'checagem avisa a região não encontrada')
+end
+
+secao('Play pelo REAPER (fora do GO) é acompanhado')
+do
+  local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' } })
+  c.S.cursor = 700
+  c.R.OnPlayButton(); c.rodar(0.1)
+  ok(c.atual() == 'Suspiro de Jó', 'adotou a música sob o cursor')
+  ok(c.S.ls == 664.868 and c.S.le == 944.592, 'preparou a parada dela')
+end
+
+secao('Emenda que falha (smooth seek quebrado) cai no plano B')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer', 'para' } }, { seek_quebrado = true })
+  c.M.go(); c.ir_para_fim(3); c.rodar(4)
+  ok(c.S.tocando and c.atual() == 'O Que Posso Fazer', 'pulou na hora para a próxima')
+  ok(#c.M.avisos == 1, 'registrou um aviso')
+end
+
+secao('Sem stopendofloop: o script para (plano B) e a checagem avisa')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'para' }, { 'Suspiro de Jó' } }, { stopendofloop = 0 })
+  local ch = c.M.checar()
+  ok(#ch == 1 and ch[1].acao ~= nil, 'checagem oferece LIGAR')
+  c.M.go(); c.ir_para_fim(1); c.rodar(2)
+  ok(not c.S.tocando, 'parou mesmo assim')
+  ok(c.S.pos - 657.595 < 0.1, 'parou menos de 100 ms depois do fim')
+  ok(c.atual() == 'Suspiro de Jó', 'preparou a próxima')
+  ch[1].acao()
+  ok(c.S.stopendofloop == 1, 'o botão LIGAR liga a preferência')
+end
+
+secao('Fim do set')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' } })
+  ok(c.M.modo_saida() == 'fim', 'última música: modo fim (para)')
+  c.M.go(); c.ir_para_fim(1); c.rodar(2)
+  ok(not c.S.tocando and c.M.fim_do_set, 'parou e marcou fim do set')
+  c.M.go(); c.rodar(0.1)
+  ok(not c.S.tocando, 'GO depois do fim não dispara nada')
+end
+
+secao('Duração do set')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'Suspiro de Jó', 'para' }, { 'O Que Posso Fazer', 'para' } })
+  c.sl.itens[2].pausa = 30
+  local cr = c.M.cronograma()
+  local musica = (657.595 - 368.504) + (944.592 - 664.868) + (1207.012 - 949.557)
+  ok(math.abs(cr.musica - musica) < 1e-6, ('música = %.1f s'):format(cr.musica))
+  ok(cr.pausas == 30, 'pausas: emenda conta 0, a da 2ª é 30 s, a última não tem pausa')
+  ok(math.abs(cr.total - (musica + 30)) < 1e-6, 'total = música + pausas')
+  ok(cr.inicio[2] == 657.595 - 368.504, 'a 2ª entra logo depois da 1ª (emenda)')
+  ok(math.abs(c.M.restante() - cr.total) < 1e-6, 'parado no início: resta o set inteiro')
+end
+
+secao('JSON')
+do
+  local json = carregar(novo_reaper(REGIOES))('json')
+  local t = { nome = 'Memórias Idôneas — "set" ç', n = 3, x = 1.5, lista = { 1, 2, { a = true } }, vazio = {} }
+  local volta = json.decode(json.encode(t))
+  ok(volta.nome == t.nome and volta.n == 3 and volta.x == 1.5, 'texto com acento, aspas e números')
+  ok(volta.lista[3].a == true and #volta.lista == 3, 'listas e objetos aninhados')
+end
+
+local f = io.open(SAIDA, 'w')
+f:write(('%d testes, %d falhas\n'):format(total, falhas))
+f:write(table.concat(linhas, '\n'), '\n')
+f:close()
