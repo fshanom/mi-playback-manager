@@ -355,14 +355,22 @@ local function ao_parar()
   -- onde o transporte estava ao parar: a última posição vista + o tempo desde então
   -- (cobre o REAPER ter travado o script por uns segundos antes do fim)
   local taxa = reaper.Master_GetPlayRate(0)
-  local estimada = M.ultimo_pos + math.max(0, reaper.time_precise() - (M.ultimo_t or 0)) * taxa
-  local natural = r and not M.parada_manual and not M.fora_do_set and not M.loop and not M.pausado
+  local decorrido = math.max(0, reaper.time_precise() - (M.ultimo_t or 0)) * taxa
+  local estimada = M.ultimo_pos + decorrido
+  local fora = M.fora_do_set
+  local natural = r and not M.parada_manual and not fora and not M.loop and not M.pausado
     and estimada >= r.fim - FIM_NATURAL
   local modo = M.modo_saida()
   M.parada_manual = false
   M.armado_uid, M.armado_real = nil, false
   M.dentro = false
   M.fora_do_set = false
+  if r and not natural and not fora then
+    -- parada no meio: o cursor fica onde a música parou (o REAPER o devolveria para onde o
+    -- play começou), para o PLAY continuar dali. DO COMEÇO recomeça a música.
+    local ouvida = (M.ultimo_audivel or M.ultimo_pos) + decorrido
+    if ouvida > r.ini and ouvida < r.fim then reaper.SetEditCurPos(ouvida, false, false) end
+  end
   if natural then
     M.tocadas[M.atual_uid] = true
     local nx = M.idx_proxima()
@@ -394,6 +402,7 @@ function M.tick()
     if not M.tocando then ao_comecar(pos, estava_pausado) end
     tocando_quadro(pos)
     M.ultimo_pos = pos
+    M.ultimo_audivel = M.pos
     M.ultimo_t = reaper.time_precise()
   elseif M.pausado then
     -- pausa não é parada: a música, a próxima e a emenda continuam valendo
@@ -402,10 +411,14 @@ function M.tick()
     if M.tocando then
       ao_parar()
     elseif estava_pausado then
-      -- parou a partir da pausa (o stop cancela qualquer seek pendente)
+      -- parou a partir da pausa (o stop cancela qualquer seek pendente); o cursor fica
+      -- onde estava pausado, para o PLAY continuar dali
       M.parada_manual = false
       M.armado_uid, M.armado_real = nil, false
       M.dentro = false
+      local i = M.idx_atual()
+      local r = i and M.lista[i].r
+      if r and M.pos > r.ini and M.pos < r.fim then reaper.SetEditCurPos(M.pos, false, false) end
     end
     M.pos = reaper.GetCursorPosition()
   end
@@ -437,13 +450,42 @@ function M.parar()
   reaper.OnStopButton()
 end
 
--- Espaço: parado = GO; tocando = pausa; pausado = continua de onde parou.
+-- PLAY / PAUSE (espaço): parado = toca (de onde parou, ou do início); tocando = pausa;
+-- pausado = continua de onde parou.
 function M.pausar_continuar()
   if M.tocando or M.pausado then
     reaper.OnPauseButton()
   else
     M.go()
   end
+end
+
+-- O cursor está no meio da música atual (o PLAY vai continuar dali, não do início)?
+function M.vai_continuar()
+  local i = M.idx_atual()
+  local r = i and M.lista[i].r
+  if not r or M.tocando or M.pausado then return false end
+  local cur = reaper.GetCursorPosition()
+  return cur > r.ini + 0.5 and cur < r.fim - 1
+end
+
+-- DO COMEÇO: toca a música atual de novo do início (tocando, pausado ou parado).
+function M.do_comeco()
+  local i = M.idx_atual()
+  if not i then return end
+  local r = M.lista[i].r
+  -- tocando, o seek "suave" do REAPER esperaria o fim da região: parar e tocar é imediato
+  -- (e o stop ainda cancela qualquer emenda pendente)
+  if M.tocando or M.pausado then reaper.OnStopButton() end
+  M.pausado = false
+  M.parada_manual = false
+  M.fora_do_set, M.fim_do_set = false, false
+  M.armado_uid, M.armado_real = nil, false
+  M.dentro = true
+  reaper.SetEditCurPos(r.ini, true, false)
+  M.garantir_transporte()
+  reaper.OnPlayButton()
+  if not M.inicio_show then M.inicio_show = os.time() end
 end
 
 -- Volta o cursor para o início da música atual (parado).
@@ -453,16 +495,28 @@ function M.inicio()
   posicionar(i)
 end
 
+-- Pausado e trocando de música: a pausa vira parada (a nova música fica pronta no começo).
+local function sair_da_pausa()
+  if not M.pausado then return end
+  reaper.OnStopButton()
+  M.pausado = false
+  M.parada_manual = false
+  M.armado_uid, M.armado_real = nil, false
+  M.dentro = false
+end
+
 function M.selecionar(j)
   if not M.tocavel(j) then return end
   if M.tocando and not M.fora_do_set then
     if M.lista[j].it.uid ~= M.atual_uid then M.proxima_uid = M.lista[j].it.uid end
   else
+    sair_da_pausa()
     entrar(j, false)
     posicionar(j)
   end
 end
 
+-- Tocando: muda só a próxima (o show não para). Parado ou pausado: troca a música atual.
 local function andar(dir)
   if M.tocando and not M.fora_do_set then
     local i = M.idx_atual()
@@ -471,7 +525,11 @@ local function andar(dir)
     if j then M.proxima_uid = M.lista[j].it.uid end
   else
     local j = M.passo(M.idx_atual(), dir)
-    if j then entrar(j, false); posicionar(j) end
+    if j then
+      sair_da_pausa()
+      entrar(j, false)
+      posicionar(j)
+    end
   end
 end
 

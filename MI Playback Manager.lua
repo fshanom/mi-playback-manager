@@ -24,6 +24,7 @@ local Rg = require 'regioes'
 local D = require 'dados'
 local M = require 'motor'
 local UI = require 'ui'
+local MIDI = require 'midi'
 
 math.randomseed(math.floor(reaper.time_precise() * 1000) % 2147483647)
 
@@ -63,17 +64,21 @@ end
 
 local comandos = {
   go = M.go, parar = M.parar, proxima = M.proxima, anterior = M.anterior,
-  loop = M.alternar_loop, inicio = M.inicio, pausa = M.pausar_continuar,
+  loop = M.alternar_loop, inicio = M.inicio, pausa = M.pausar_continuar, comeco = M.do_comeco,
 }
+
+local function executar(cmd)
+  local f = comandos[cmd]
+  if f then f() end
+end
+
+MIDI.carregar()
 
 local function consumir_comandos()
   local fila = reaper.GetExtState('MI_PLAYBACK', 'cmd')
   if fila == '' then return end
   reaper.DeleteExtState('MI_PLAYBACK', 'cmd', false)
-  for cmd in fila:gmatch('[^;]+') do
-    local f = comandos[cmd]
-    if f then f() end
-  end
+  for cmd in fila:gmatch('[^;]+') do executar(cmd) end
 end
 
 -- laço principal -----------------------------------------------------------------
@@ -96,6 +101,7 @@ local function quadro_motor()
   end
   M.definir(D.ativo())
   consumir_comandos()
+  MIDI.ler(executar)
   M.tick()
   D.salvar_se_preciso()
 

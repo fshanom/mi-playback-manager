@@ -5,8 +5,10 @@ local T = require 'tema'
 local M = require 'motor'
 local D = require 'dados'
 local Rg = require 'regioes'
+local MIDI = require 'midi'
 
 local UI = {}
+UI.mapear_midi = false
 
 local ImGui, ctx, F
 local C = T.cor
@@ -202,12 +204,20 @@ local function barra_topo(sl)
 
   -- alternância de tela, à direita
   ImGui.PushFont(ctx, F.botao)
+  local w0 = ImGui.CalcTextSize(ctx, 'MIDI') + 28
   local w1 = ImGui.CalcTextSize(ctx, 'MONTAR') + 28
   local w2 = ImGui.CalcTextSize(ctx, 'SHOW') + 28
   ImGui.PopFont(ctx)
   local disp = ImGui.GetContentRegionAvail(ctx)
-  ImGui.SameLine(ctx, ImGui.GetCursorPosX(ctx) + disp - w1 - w2 - 8)
-  if botao('MONTAR', w1, 0, UI.modo == 'montar') then definir_modo('montar') end
+  ImGui.SameLine(ctx, ImGui.GetCursorPosX(ctx) + disp - w0 - w1 - w2 - 28)
+  if botao('MIDI', w0, 0, UI.mapear_midi) then
+    UI.mapear_midi = not UI.mapear_midi
+    MIDI.cancelar()
+    if UI.mapear_midi then definir_modo('show') end
+  end
+  dica('Mapear o controlador MIDI nos botões do show (MIDI learn).')
+  ImGui.SameLine(ctx, 0, 20)
+  if botao('MONTAR', w1, 0, UI.modo == 'montar') then definir_modo('montar'); UI.mapear_midi = false; MIDI.cancelar() end
   ImGui.SameLine(ctx)
   if botao('SHOW', w2, 0, UI.modo == 'show') then definir_modo('show') end
 end
@@ -233,7 +243,8 @@ local function painel_agora()
   elseif M.tocando and M.fora_do_set then status = 'TOCANDO FORA DO SETLIST'
   elseif tocando then status = 'TOCANDO'
   elseif M.pausado then status = 'PAUSADO'
-  else status = 'PRONTA PARA O GO' end
+  elseif M.vai_continuar() then status = 'PARADA NO MEIO'
+  else status = 'PRONTA PARA O PLAY' end
   local ordem, total = ordem_tocavel(i)
 
   rotulo(('%s  ·  %s DE %d'):format(status, ordem or '-', total), (tocando or M.pausado) and C.diag or C.cinza_c)
@@ -291,45 +302,132 @@ local function painel_seguir()
   ImGui.EndChild(ctx)
 end
 
+-- Um botão do transporte com MIDI learn: no modo MAPEAR MIDI, clicar arma o aprender;
+-- botão direito (em qualquer modo) mostra/aprende/esquece o MIDI; embaixo, o que está mapeado.
+local function botao_transporte(id, rotulo_txt, w, h, opts)
+  local mapeando = UI.mapear_midi
+  local aprendendo = MIDI.aprendendo == id
+  ImGui.BeginGroup(ctx)
+  ImGui.BeginDisabled(ctx, (not mapeando) and opts.desabilitado or false)
+  local label = aprendendo and 'APERTE NO CONTROLE…' or rotulo_txt
+  local fonte = aprendendo and F.botao or opts.fonte
+  local clicou = botao(label .. '###' .. id, w, h, (not mapeando) and opts.inv, fonte)
+  ImGui.EndDisabled(ctx)
+  local x1, y1 = ImGui.GetItemRectMin(ctx)
+  local x2, y2 = ImGui.GetItemRectMax(ctx)
+  if mapeando then
+    local dl = ImGui.GetWindowDrawList(ctx)
+    ImGui.DrawList_AddRect(dl, x1, y1, x2, y2, aprendendo and C.diag or C.cinza_e, 6, 0, aprendendo and 3 or 1)
+  end
+  if clicou then
+    if mapeando then
+      if aprendendo then MIDI.cancelar() else MIDI.aprender(id) end
+    else
+      opts.acao()
+    end
+  end
+  if mapeando then
+    dica(aprendendo and 'Aperte o botão/pad/pedal no controlador. Clique de novo para cancelar.'
+      or 'Clique e depois aperte o controle no controlador.')
+  else
+    dica(opts.dica)
+  end
+  if ImGui.BeginPopupContextItem(ctx, 'midi_' .. id) then
+    rotulo('MIDI  ·  ' .. opts.nome)
+    local m = MIDI.mapa[id]
+    ImGui.TextColored(ctx, m and C.diag or C.cinza_e, m and MIDI.descrever(m, true) or 'nada mapeado')
+    ImGui.Separator(ctx)
+    if ImGui.MenuItem(ctx, 'Aprender MIDI') then MIDI.aprender(id) end
+    if ImGui.MenuItem(ctx, 'Esquecer MIDI', nil, false, m ~= nil) then MIDI.esquecer(id) end
+    ImGui.EndPopup(ctx)
+  end
+  -- o mapeamento, pequeno, embaixo do botão
+  local curto = MIDI.curto(id)
+  ImGui.PushFont(ctx, F.rotulo)
+  local txt = curto and ('MIDI  ' .. curto) or (mapeando and 'SEM MIDI' or '')
+  local tw = ImGui.CalcTextSize(ctx, txt)
+  ImGui.SetCursorPosX(ctx, ImGui.GetCursorPosX(ctx) + math.max(0, (w - tw) / 2))
+  ImGui.TextColored(ctx, C.cinza_e, txt)
+  ImGui.PopFont(ctx)
+  ImGui.EndGroup(ctx)
+end
+
 local function transporte()
   local disp = ImGui.GetContentRegionAvail(ctx)
   local esp = 8
-  local w = (disp - esp * 4) / 5
+  local u = (disp - esp * 5) / 7       -- PLAY/PAUSE ocupa duas partes
   local h = 54
   local tocando = M.tocando and not M.fora_do_set
+  local tem_atual = M.idx_atual() ~= nil
 
-  if botao('‹  ANTERIOR###ant', w, h) then M.anterior() end
-  dica(tocando and 'Muda a próxima música (o show não para).' or 'Volta uma música.  [←]')
+  botao_transporte('anterior', '‹  ANTERIOR', u, h, {
+    nome = 'ANTERIOR', acao = M.anterior,
+    dica = tocando and 'Muda a próxima música para a anterior (o show não para).  [←]'
+      or 'Volta uma música e deixa no começo dela.  [←]',
+  })
   ImGui.SameLine(ctx, 0, esp)
 
-  -- botão principal = espaço: GO (parado), PAUSAR (tocando), CONTINUAR (pausado)
-  local pronto = not M.tocando and not M.pausado and not M.fim_do_set and M.idx_atual() ~= nil
-  local rot_go, dica_go
+  botao_transporte('comeco', 'DO COMEÇO', u, h, {
+    nome = 'DO COMEÇO', acao = M.do_comeco, desabilitado = not tem_atual,
+    dica = 'Toca a música atual de novo, do começo.  [Home]',
+  })
+  ImGui.SameLine(ctx, 0, esp)
+
+  -- PLAY / PAUSE: parado = toca (de onde parou ou do início); tocando = pausa; pausado = continua
+  local rot, dica_pp
   if M.tocando then
-    rot_go, dica_go = 'PAUSAR###go', 'Pausa; aperte de novo para continuar de onde parou.  [espaço]'
+    rot, dica_pp = 'PAUSAR', 'Pausa. Aperte de novo para continuar de onde parou.  [espaço]'
   elseif M.pausado then
-    rot_go, dica_go = 'CONTINUAR###go', 'Continua de onde pausou.  [espaço]'
+    rot, dica_pp = 'CONTINUAR', 'Continua de onde pausou.  [espaço]'
+  elseif M.vai_continuar() then
+    rot, dica_pp = 'CONTINUAR', 'Continua de onde a música parou. Para recomeçar, DO COMEÇO.  [espaço]'
   else
-    rot_go, dica_go = 'GO###go', 'Toca a música atual do início.  [espaço]'
+    rot, dica_pp = 'PLAY', 'Toca a música atual.  [espaço]'
   end
-  ImGui.BeginDisabled(ctx, not M.tocando and not M.pausado and M.fim_do_set)
-  if botao(rot_go, w, h, pronto or M.pausado, F.numero) then M.pausar_continuar() end
-  ImGui.EndDisabled(ctx)
-  dica(dica_go)
+  local pronto = not M.tocando and not M.fim_do_set and tem_atual
+  botao_transporte('pausa', rot, 2 * u + esp, h, {
+    nome = 'PLAY / PAUSE', acao = M.pausar_continuar, inv = pronto or M.pausado, fonte = F.numero,
+    desabilitado = not M.tocando and not M.pausado and (M.fim_do_set or not tem_atual),
+    dica = dica_pp,
+  })
   ImGui.SameLine(ctx, 0, esp)
 
-  ImGui.BeginDisabled(ctx, not M.tocando and not M.pausado)
-  if botao('PARAR###parar', w, h) then M.parar() end
-  ImGui.EndDisabled(ctx)
-  dica('Para na hora.  [esc]')
+  botao_transporte('parar', 'PARAR', u, h, {
+    nome = 'PARAR', acao = M.parar, desabilitado = not M.tocando and not M.pausado,
+    dica = 'Para na hora. O PLAY continua dali.  [esc]',
+  })
   ImGui.SameLine(ctx, 0, esp)
 
-  if botao('LOOP###loop', w, h, M.loop) then M.alternar_loop() end
-  dica('Repete a música atual até você soltar.  [L]')
+  botao_transporte('loop', 'LOOP', u, h, {
+    nome = 'LOOP', acao = M.alternar_loop, inv = M.loop,
+    dica = 'Repete a música atual até você soltar.  [L]',
+  })
   ImGui.SameLine(ctx, 0, esp)
 
-  if botao('PRÓXIMA  ›###prox', w, h) then M.proxima() end
-  dica(tocando and 'Muda a próxima música (o show não para).' or 'Avança uma música.  [→]')
+  botao_transporte('proxima', 'PRÓXIMA  ›', u, h, {
+    nome = 'PRÓXIMA', acao = M.proxima,
+    dica = tocando and 'Muda qual música vem depois (o show não para).  [→]'
+      or 'Avança uma música e deixa no começo dela.  [→]',
+  })
+end
+
+local function painel_mapear_midi()
+  if not UI.mapear_midi then return end
+  if not ImGui.BeginChild(ctx, 'mapear', 0, 0, ImGui.ChildFlags_Border | ImGui.ChildFlags_AutoResizeY) then return end
+  rotulo('MAPEAR MIDI', C.diag)
+  ImGui.SameLine(ctx)
+  ImGui.TextColored(ctx, C.cinza_c, 'Clique num botão e aperte o controle no controlador. Botão direito esquece.')
+  if not MIDI.disponivel then
+    ImGui.TextColored(ctx, C.perigo, 'Este REAPER não tem MIDI_GetRecentInputEvent: atualize o REAPER.')
+  end
+  ImGui.TextColored(ctx, C.cinza_e, 'Último recebido: ' .. (MIDI.ultimo or 'nada ainda'))
+  ImGui.TextColored(ctx, C.cinza_e,
+    'Não chegou nada? Ligue a entrada do controlador em Preferences > MIDI Devices (Enable input).')
+  ImGui.SameLine(ctx)
+  local w = 100
+  ImGui.SetCursorPosX(ctx, ImGui.GetCursorPosX(ctx) + math.max(0, ImGui.GetContentRegionAvail(ctx) - w))
+  if botao('PRONTO', w, 0, true) then UI.mapear_midi = false; MIDI.cancelar() end
+  ImGui.EndChild(ctx)
 end
 
 local function lista_show(altura)
@@ -476,6 +574,7 @@ end
 local function tela_show()
   painel_agora()
   painel_seguir()
+  painel_mapear_midi()
   transporte()
   ImGui.Spacing(ctx)
 
@@ -487,7 +586,7 @@ local function tela_show()
   avisos(UI.checagem, true)
   rodape_show()
   ImGui.PushFont(ctx, F.rotulo)
-  ImGui.TextColored(ctx, C.cinza_e, 'ESPAÇO go / pausa / continua  ·  ESC parar  ·  ← → escolher  ·  L loop  ·  HOME início da música  ·  clique numa música: tocando, vira a próxima; parado, vira a atual')
+  ImGui.TextColored(ctx, C.cinza_e, 'ESPAÇO play / pause  ·  HOME do começo  ·  ESC parar  ·  ← → anterior / próxima  ·  L loop  ·  botão direito num botão: MIDI  ·  clique numa música: tocando, vira a próxima; parado, vira a atual')
   ImGui.PopFont(ctx)
 end
 
@@ -814,12 +913,19 @@ local function teclado()
   if ImGui.IsAnyItemActive(ctx) then return end
   if ImGui.IsPopupOpen(ctx, '', ImGui.PopupFlags_AnyPopup) then return end
   ImGui.SetNextFrameWantCaptureKeyboard(ctx, true)
+  if UI.mapear_midi then
+    -- mapeando MIDI os atalhos ficam desligados; Esc cancela o aprender ou sai do modo
+    if ImGui.IsKeyPressed(ctx, ImGui.Key_Escape, false) then
+      if MIDI.aprendendo then MIDI.cancelar() else UI.mapear_midi = false end
+    end
+    return
+  end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_Space, false) then M.pausar_continuar() end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_Escape, false) then M.parar() end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_RightArrow, false) then M.proxima() end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_LeftArrow, false) then M.anterior() end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_L, false) then M.alternar_loop() end
-  if ImGui.IsKeyPressed(ctx, ImGui.Key_Home, false) then M.inicio() end
+  if ImGui.IsKeyPressed(ctx, ImGui.Key_Home, false) then M.do_comeco() end
 end
 
 -- Desenha um quadro. Devolve false quando a janela foi fechada.

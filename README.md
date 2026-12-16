@@ -52,21 +52,43 @@ Os setlists ficam **dentro do projeto** (.RPP). Depois de mexer, salve o projeto
   conta como fim da música: a próxima, o loop e a emenda continuam valendo. Pausar com a
   emenda já armada e continuar ainda emenda certinho; ligar o LOOP durante a pausa também vale.
 
-| Tecla (janela em foco, tela SHOW) | O que faz |
-|---|---|
-| `Espaço` | Parado: GO (toca a música atual do início, ou de onde o cursor está nela). Tocando: pausa. Pausado: continua exatamente de onde parou |
-| `Esc` | Para na hora |
-| `←` `→` | Parado: muda a música atual. Tocando: muda a próxima |
-| `L` | Liga/solta o loop da música atual |
-| `Home` | Volta o cursor para o início da música atual |
+Os botões do show:
+
+| Botão | Tecla | O que faz |
+|---|---|---|
+| **‹ ANTERIOR** | `←` | Parado ou pausado: volta uma música e deixa no começo dela. Tocando: muda qual vem depois (o show não para) |
+| **DO COMEÇO** | `Home` | Toca a música atual de novo, do começo (tocando, pausado ou parado) |
+| **PLAY / PAUSE** | `Espaço` | Parado: toca (de onde a música parou, ou do início). Tocando: pausa. Pausado: continua exatamente de onde parou |
+| **PARAR** | `Esc` | Para na hora. O cursor fica onde parou, então o PLAY continua dali |
+| **LOOP** | `L` | Liga/solta o loop da música atual |
+| **PRÓXIMA ›** | `→` | Parado ou pausado: avança uma música e deixa no começo dela. Tocando: muda qual vem depois |
+
+O botão grande mostra o que vai acontecer: **PLAY**, **PAUSAR** ou **CONTINUAR**.
+
+### Controlador MIDI (MIDI learn)
+
+1. Clique em **MIDI** na barra de cima (abre a tela SHOW no modo de mapear).
+2. Clique num botão (ele fica contornado, escrito *APERTE NO CONTROLE…*) e aperte o botão,
+   pad ou pedal do controlador. Pronto: embaixo do botão aparece o que foi mapeado
+   (ex.: `MIDI CC 20`). Repita para os outros e clique **PRONTO** (ou `Esc`).
+3. Botão direito em qualquer botão do show: ver, aprender de novo ou esquecer o MIDI dele.
+
+- Vale nota, CC (dispara com valor ≥ 64, então botões que mandam 127/0 disparam uma vez por
+  toque) e program change, cada um com o canal.
+- Cada mapeamento é do **dispositivo** onde foi aprendido (pelo nome). O MIDI que o próprio
+  projeto gera e volta pelo *REAPER Loopback* ou pelo *IAC* (ex.: a track de luz) é ignorado
+  no aprender e nunca dispara um botão.
+- O mapa vale para todos os projetos (o controlador é o mesmo) e só funciona com a janela
+  aberta. Se nada chega, ligue a entrada do controlador em *Preferences → MIDI Devices*.
+- A mesma mensagem não fica em dois botões: aprender de novo tira do botão antigo.
 
 Com a tela SHOW em foco, o teclado é só do MI Playback (o espaço não chega no REAPER, para
 não disparar duas vezes). Na tela MONTAR os atalhos do REAPER funcionam normalmente.
 
-### Pedal, controlador MIDI, atalhos globais
+### Atalhos globais pela lista de ações (alternativa ao MIDI learn)
 
-As ações `MI Playback - GO / GO, pausa e continua / Parar / Próxima / Anterior / Loop /
-Início da música` mandam o comando para a janela. A `GO` só dispara (nunca pausa), boa para
+As ações `MI Playback - GO / GO, pausa e continua / Do começo / Parar / Próxima / Anterior /
+Loop / Início da música` mandam o comando para a janela. A `GO` só dispara (nunca pausa), boa para
 o pedal; a `GO, pausa e continua` faz o mesmo que o espaço. No *Actions*, selecione a ação → *Add…* → aperte o pedal/pad para
 aprender a nota MIDI. Funcionam com o REAPER em qualquer janela.
 Se a janela estiver fechada, só o **Parar** funciona (por segurança ele sempre para).
@@ -117,6 +139,7 @@ acoes/                    ações avulsas para pedal/MIDI/atalho (usam lib/coman
 lib/motor.lua             transporte do show: GO, parada, loop, emenda, plano B, contas do set
 lib/regioes.lua           lê as regiões (GUID, nome, número) e acha a região de cada item
 lib/dados.lua             setlists guardados no projeto (ProjExtState, JSON)
+lib/midi.lua              MIDI learn: lê as entradas, aprende e dispara os botões
 lib/ui.lua                telas SHOW e MONTAR
 lib/tema.lua              cores e fontes da identidade
 lib/json.lua, util.lua    JSON mínimo; tempo, caixa alta com acento, uid

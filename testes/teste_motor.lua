@@ -99,6 +99,19 @@ local function novo_reaper(regioes, opcoes)
   function R.get_config_var_string() return false, '' end
   function R.TimeMap_GetTimeSigAtTime() return 4, 4, 120 end
   function R.time_precise() return S.t end
+  -- MIDI de entrada: S.midi[1] é o mais novo
+  S.midi, S.midi_seq = {}, 5000
+  S.disp = { [3] = 'nanoKONTROL2', [19] = 'REAPER Loopback 1', [62] = 'Virtual MIDI Keyboard' }
+  function S.enviar(dev, b1, b2, b3)
+    S.midi_seq = S.midi_seq + 1
+    table.insert(S.midi, 1, { seq = S.midi_seq, buf = string.char(b1, b2, b3), dev = dev })
+  end
+  function R.MIDI_GetRecentInputEvent(i)
+    local e = S.midi[i + 1]
+    if not e then return 0, '', 0, 0, 0, 0 end
+    return e.seq, e.buf, 0, e.dev, 0, 0
+  end
+  function R.GetMIDIInputName(dev) return S.disp[dev] ~= nil, S.disp[dev] or '' end
   function R.Master_GetPlayRate() return 1 end
 
   -- avança o tempo do transporte simulado (como o motor de áudio do REAPER)
@@ -356,6 +369,110 @@ do
   ok(not c.M.armado_real and not c.M.emenda_travada(), 'emenda desarmada (o stop cancela)')
   c.M.pausar_continuar(); c.rodar(0.2)
   ok(c.S.tocando, 'espaço volta a ser GO')
+end
+
+secao('DO COMEÇO')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'O Que Posso Fazer', 'para' } })
+  c.M.go(); c.ir_para_fim(3); c.rodar(0.5)
+  ok(c.M.armado_real, 'tocando com a emenda armada')
+  c.M.do_comeco(); c.rodar(1)
+  ok(c.S.tocando and c.atual() == 'Chuva de Tinta', 'tocando: recomeçou a mesma música')
+  ok(c.S.pos > 368.504 and c.S.pos < 370, 'do início da região')
+  ok(c.S.pendente == nil and not c.M.armado_real, 'a emenda pendente foi cancelada')
+  c.M.pausar_continuar(); c.rodar(0.5)
+  c.M.do_comeco(); c.rodar(0.5)
+  ok(c.S.tocando and c.S.pos < 369.1, 'pausado: recomeça do início tocando')
+  c.M.parar(); c.rodar(0.2)
+  c.M.do_comeco(); c.rodar(0.2)
+  ok(c.S.tocando and c.S.pos < 368.8, 'parado: toca do início')
+end
+
+secao('PARAR e PLAY continua de onde parou')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'para' }, { 'Suspiro de Jó', 'para' } })
+  c.M.go(); c.rodar(20)
+  local onde = c.S.pos
+  c.M.parar(); c.rodar(0.2)
+  ok(not c.S.tocando and math.abs(c.S.cursor - onde) < 0.1, 'o cursor ficou onde parou')
+  ok(c.M.vai_continuar(), 'a tela sabe que o PLAY vai continuar')
+  c.M.pausar_continuar(); c.rodar(0.1)
+  ok(c.S.tocando and math.abs(c.S.pos - onde) < 0.2, 'PLAY continuou dali')
+  c.M.pausar_continuar(); c.rodar(0.5)
+  local pausado_em = c.S.pos
+  c.M.parar(); c.rodar(0.2)
+  ok(math.abs(c.S.cursor - pausado_em) < 0.05, 'parar a partir da pausa: o cursor fica onde pausou')
+end
+
+secao('Pausado: anterior/próxima trocam a música e deixam no começo')
+do
+  local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' }, { 'O Que Posso Fazer' } })
+  c.M.go(); c.rodar(5)
+  c.M.pausar_continuar(); c.rodar(0.2)
+  c.M.proxima(); c.rodar(0.2)
+  ok(not c.S.tocando and not c.S.pausado, 'a pausa virou parada')
+  ok(c.atual() == 'Suspiro de Jó' and math.abs(c.S.cursor - 664.868) < 1e-6, 'próxima pronta no começo')
+  ok(not c.M.vai_continuar(), 'o PLAY vai tocar do começo')
+  c.M.pausar_continuar(); c.rodar(0.2)
+  ok(c.S.tocando and c.S.pos < 665.2, 'PLAY toca a nova do começo')
+end
+
+secao('MIDI learn')
+do
+  local c = cenario({ { 'Chuva de Tinta' }, { 'Suspiro de Jó' }, { 'O Que Posso Fazer' } })
+  local MIDI = carregar(c.R)('midi')
+  -- a requisição acima carrega um motor novo; usa o do cenário para executar
+  local executados = {}
+  local function executar(cmd) executados[#executados + 1] = cmd end
+  local function ler() c.S.t = c.S.t + 0.3; MIDI.ler(executar) end
+  c.S.enviar(3, 0xB0, 20, 127)                  -- antigo: chegou antes da janela abrir
+  ler()
+  ok(#executados == 0, 'ignora o que chegou antes de abrir')
+  MIDI.aprender('pausa')
+  c.S.enviar(19, 0xB0, 20, 127)                 -- loopback durante o aprender
+  ler()
+  ok(MIDI.aprendendo == 'pausa' and MIDI.mapa.pausa == nil, 'aprender ignora o REAPER Loopback')
+  c.S.enviar(3, 0xB0, 20, 127); c.S.enviar(3, 0xB0, 20, 0)
+  ler()
+  ok(MIDI.aprendendo == nil and MIDI.mapa.pausa and MIDI.mapa.pausa.num == 20, 'aprendeu CC 20 do nanoKONTROL2')
+  ok(#executados == 0, 'aprender não dispara o comando')
+  ok(c.S.ext['MI_PLAYBACKmidi'] ~= nil, 'mapa guardado')
+  c.S.enviar(3, 0xB0, 20, 127); c.S.enviar(3, 0xB0, 20, 0)
+  ler()
+  ok(executados[1] == 'pausa' and #executados == 1, 'o CC dispara uma vez (o 0 do soltar não conta)')
+  c.S.enviar(19, 0xB0, 20, 127)
+  ler()
+  ok(#executados == 1, 'a mesma mensagem vinda do Loopback (track de luz) não dispara')
+  c.S.enviar(3, 0xB0, 20, 127)
+  ler()
+  ok(#executados == 2, 'CC que só manda 127 também dispara a cada toque')
+  c.S.enviar(3, 0xB0, 20, 127); c.S.enviar(3, 0xB0, 20, 127)
+  ler()
+  ok(#executados == 3, 'repique no mesmo instante conta uma vez')
+  MIDI.aprender('proxima')
+  c.S.enviar(3, 0x99, 36, 100)                 -- nota 36 canal 10
+  ler()
+  ok(MIDI.mapa.proxima and MIDI.mapa.proxima.tipo == 'nota' and MIDI.mapa.proxima.canal == 10, 'aprendeu nota no canal 10')
+  c.S.enviar(3, 0x89, 36, 0); c.S.enviar(3, 0x99, 36, 0)
+  ler()
+  ok(#executados == 3, 'note off (e note on com velocity 0) não dispara')
+  c.S.enviar(3, 0x99, 36, 90)
+  ler()
+  ok(executados[4] == 'proxima', 'a nota dispara PRÓXIMA')
+  c.S.enviar(3, 0x9A, 36, 90)                  -- mesma nota, outro canal
+  ler()
+  ok(#executados == 4, 'outro canal não dispara')
+  MIDI.aprender('loop')
+  c.S.enviar(3, 0x99, 36, 90)
+  ler()
+  ok(MIDI.mapa.loop and MIDI.mapa.proxima == nil, 'reaproveitar a mensagem tira do comando antigo')
+  ok(MIDI.curto('loop') == 'C2' and MIDI.descrever(MIDI.mapa.loop, true) == 'nota C2 (36) · canal 10 · nanoKONTROL2',
+    'descrição: ' .. tostring(MIDI.descrever(MIDI.mapa.loop, true)))
+  MIDI.esquecer('loop')
+  ok(MIDI.mapa.loop == nil, 'esquecer')
+  local MIDI2 = carregar(c.R)('midi')
+  MIDI2.carregar()
+  ok(MIDI2.mapa.pausa and MIDI2.mapa.pausa.disp == 'nanoKONTROL2', 'o mapa volta ao reabrir a janela')
 end
 
 secao('Escolher a próxima na mão durante o show')

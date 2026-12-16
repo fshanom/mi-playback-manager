@@ -42,6 +42,19 @@ Cada região do projeto é uma música. Família `mi-*`; veja o README para o us
   conferência no REAPER de verdade (master mudo).
 - Armadilha já pega: `pcall(f)` devolve `ok, ret1, ret2` — `GetSetProjectInfo_String` tem dois retornos.
 
+## Transporte manual
+- PARAR no meio deixa o edit cursor onde a música parou (o REAPER o devolveria ao início do
+  play); PLAY continua dali. DO COMEÇO = stop + cursor no início + play (o seek suave
+  esperaria o fim da região) e cancela emenda pendente.
+- Pausado, ANTERIOR/PRÓXIMA viram parada (`sair_da_pausa`) e deixam a nova no começo.
+
+## MIDI (lib/midi.lua)
+- `MIDI_GetRecentInputEvent(i)`: i=0 é o mais novo; o retval é um número de sequência.
+- O projeto da banda manda MIDI de volta como entrada (REAPER Loopback, IAC "Luz"): o
+  aprender ignora essas entradas e o disparo exige o mesmo **nome** de dispositivo.
+- Mapa em `ExtState('MI_PLAYBACK', 'midi')` persistente (global, não por projeto).
+- Testar sem controlador: `StuffMIDIMessage(0, ...)` entra como "Virtual MIDI Keyboard".
+
 ## Dados
 - Setlists em `ProjExtState('MI_PLAYBACK', 'dados')` (JSON) — vão junto no .RPP.
 - Música atual em `ExtState('MI_PLAYBACK', 'atual:<arquivo do projeto>')` (não persistente).
