@@ -84,6 +84,9 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 - Medido no REAPER 7.66: o chase manda a última troca antes do ponto, mesmo de outra região, e no mesmo
   instante a que começa ali (a certa chega por último). Loop e parada no fim não vazam a vizinha.
   CC com valor diferente de 0 volta a 0 ao parar (por isso o BPM é opcional).
+- Trocas gravadas no play entram na faixa na hora do clique, na posição ouvida (`GetPlayPosition`), sem encaixe.
+  Medido no 7.66: o REAPER só repete o mesmo patch, no mesmo instante; desfazer tocando volta ao anterior.
+  O pad age no apertar (`IsItemClicked`), não no soltar.
 - Aviso do Bluetooth: só com o receptor (`MidiPortA`) conectado. O Chocolate (`FootCtrlPlus`) tem o mesmo nome de
   porta no REAPER; quem diferencia é o `system_profiler`, em segundo plano.
 - `lib/gp200.lua` (escanear): SysEx não oficial, só leitura; confere o número do patch na resposta e

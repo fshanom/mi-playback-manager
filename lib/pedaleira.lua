@@ -24,6 +24,7 @@ P.FAIXA = 'PEDALBOARD'
 local FAIXA_ANTIGA = 'PEDALEIRA'   -- nome até a versão 0.6
 P.dados = nil            -- { saida, canal, bpm, presets = { { id, nome, patch } } }
 P.proj = nil
+P.MAX_PADS = 8
 P.aviso = nil            -- texto do problema da saída (nil = pronta)
 
 local SECAO, CHAVE = 'MI_PLAYBACK', 'pedaleira'
@@ -75,6 +76,15 @@ local function normalizar(d)
     end
   end
   d.presets = limpos
+  local pads = {}
+  for _, m in ipairs(type(d.pads) == 'table' and d.pads or {}) do
+    if type(m) == 'table' and type(m.ids) == 'table' then
+      local ids = {}
+      for _, id in ipairs(m.ids) do if vistos[id] and #ids < P.MAX_PADS then ids[#ids + 1] = id end end
+      pads[#pads + 1] = { regiao = m.regiao, nome = tostring(m.nome or ''), ids = ids }
+    end
+  end
+  d.pads = pads
   return d
 end
 
@@ -431,7 +441,7 @@ local function com_undo(nome, f)
 end
 
 -- Põe a troca em pos. Se já há uma ali, só muda o patch dela.
-function P.por(preset, pos)
+function P.por(preset, pos)   -- também com a música tocando: o REAPER só repete o mesmo patch, na mesma hora
   com_undo('troca para ' .. P.rotulo(preset), function()
     if not P.no_projeto then P.salvar() end
     local tr = criar_faixa()
@@ -446,6 +456,90 @@ function P.por(preset, pos)
     reaper.GetSetMediaItemInfo_String(it, MARCA_ITEM, preset.id, true)
     P.acertar_trocas()
   end)
+end
+
+-- pads --------------------------------------------------------------------------------------
+
+local SEM_ACENTO = { ['á']='a', ['à']='a', ['â']='a', ['ã']='a', ['é']='e', ['ê']='e', ['í']='i', ['ó']='o',
+  ['ô']='o', ['õ']='o', ['ú']='u', ['ü']='u', ['ç']='c', ['Á']='a', ['À']='a', ['Â']='a', ['Ã']='a', ['É']='e',
+  ['Ê']='e', ['Í']='i', ['Ó']='o', ['Ô']='o', ['Õ']='o', ['Ú']='u', ['Ç']='c' }
+function P.simples(txt) return (txt:gsub('[\xC3][\x80-\xBF]', SEM_ACENTO):lower()) end
+
+local function achar_pads(r)
+  local nome = r and r.nome or ''
+  for _, m in ipairs(P.dados.pads) do if r and r.guid and m.regiao == r.guid then return m end end
+  for _, m in ipairs(P.dados.pads) do if m.nome == nome then return m end end   -- a música em outro projeto
+end
+
+-- Os presets dos pads de uma música. Enquanto ninguém escolheu, sugere os que ela já usa e os que
+-- têm o nome dela ("Movediça Clean"); nomes repetidos em outros bancos ficam de fora.
+function P.pads(r, trocas)
+  local m = achar_pads(r)
+  local lista, tem, nomes = {}, {}, {}
+  local function por(p)
+    if p and not tem[p.id] and #lista < P.MAX_PADS then
+      tem[p.id], nomes[P.simples(p.nome)] = true, true
+      lista[#lista + 1] = p
+    end
+  end
+  if m then
+    for _, id in ipairs(m.ids) do por(P.preset(id)) end
+    return lista
+  end
+  if not r then return lista end
+  for _, t in ipairs(trocas) do if P.musica_em(t.pos) == r then por(t.preset) end end
+  for palavra in P.simples(r.nome):gmatch('%w+') do
+    if #palavra >= 4 then
+      for _, p in ipairs(P.dados.presets) do
+        local n = P.simples(p.nome)
+        if not nomes[n] and n:match('^%w+') == palavra then por(p) end
+      end
+    end
+  end
+  return lista
+end
+
+-- Fixa a sugestão: sem isso, a troca que o pad gravou mudaria a ordem deles.
+function P.fixar_pads(r, lista) if not achar_pads(r) then P.guardar_pads(r, lista) end end
+
+function P.por_no_pad(r, lista, preset)
+  for _, p in ipairs(lista) do if p.id == preset.id then return P.fixar_pads(r, lista) end end
+  if #lista < P.MAX_PADS then lista[#lista + 1] = preset end
+  P.guardar_pads(r, lista)
+end
+
+-- Desfaz a última troca posta aqui. Não mexe em outra edição que tenha vindo depois.
+function P.pode_desfazer()
+  local u = reaper.Undo_CanUndo2(P.proj)
+  return u and u:find('Pedalboard: ', 1, true) == 1
+end
+function P.desfazer() if P.pode_desfazer() then reaper.Undo_DoUndo2(P.proj) end end
+
+function P.guardar_pads(r, lista)
+  local m = achar_pads(r)
+  if not m then m = {}; table.insert(P.dados.pads, m) end
+  m.regiao, m.nome, m.ids = r and r.guid, r and r.nome or '', {}
+  for i, p in ipairs(lista) do m.ids[i] = p.id end
+  P.salvar()
+end
+
+-- As partes da música: um item por marker dentro dela, e o começo se nenhum marker estiver ali.
+-- Cada parte traz a troca que está nela (se houver). Devolve também as trocas fora dos markers.
+local NO_MARKER = 0.02
+function P.partes(r, trocas)
+  local partes, soltas = {}, {}
+  for _, m in ipairs(Rg.markers) do
+    if m.pos > r.ini - COLADO and m.pos < r.fim - COLADO then partes[#partes + 1] = { pos = m.pos, nome = m.nome } end
+  end
+  if not partes[1] or partes[1].pos > r.ini + 0.05 then table.insert(partes, 1, { pos = r.ini, nome = 'Começo' }) end
+  for _, t in ipairs(trocas) do
+    if P.musica_em(t.pos) == r then
+      local dona
+      for _, p in ipairs(partes) do if not p.troca and math.abs(p.pos - t.pos) < NO_MARKER then dona = p; break end end
+      if dona then dona.troca = t else soltas[#soltas + 1] = t end
+    end
+  end
+  return partes, soltas
 end
 
 function P.tirar(t)

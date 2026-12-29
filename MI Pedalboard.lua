@@ -1,7 +1,8 @@
 -- @description MI Pedalboard: programa as trocas de patch da GP-200 na linha do tempo (Memórias Idôneas)
 -- @author Filipe Shanom
 -- @about
---   Clique num preset e a troca entra no cursor, como um item MIDI na faixa PEDALBOARD.
+--   Escolhe o patch de cada parte da música, ou grava a troca ao clicar com a música tocando.
+--   Cada troca é um item MIDI na faixa PEDALBOARD.
 --   No show quem manda as trocas é o REAPER: esta janela pode ficar fechada.
 
 if not reaper.ImGui_GetBuiltinPath then

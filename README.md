@@ -117,6 +117,12 @@ o dongle, mesmo com as janelas fechadas.
 - **Abrir:** botão **PEDALBOARD** no MI Playback, ou `MI Pedalboard` na lista de ações.
 - **Marcar:** ponha o cursor onde o patch muda e clique no preset. Clicar em cima de uma troca
   que já existe muda o patch dela. A faixa é criada na primeira troca.
+- **Escolha a música** no alto da janela PROGRAMAR. As partes dela (os markers do projeto) aparecem na lista.
+- **Por parte:** escolha o patch ao lado de cada marker. Sem escolha, continua o patch anterior.
+- **No play:** dê play (espaço) e clique num patch, ou use as teclas 1 a 8. A troca entra naquele ponto exato,
+  sem encaixar no compasso e sem mexer nas outras. Parado, o clique só testa. *Desfazer* tira a última.
+- **Os patches da música:** até 8. A janela sugere os que ela já usa e os que têm o nome dela; *+ Patch* põe
+  outro e o botão direito muda ou tira.
 - **Mexer:** arraste, copie, corte ou apague os itens no REAPER, como qualquer outro. Com a janela
   aberta, cada item se estica sozinho até a próxima troca ou até o fim da música.
 - **Presets:** *+ Novo*, ou botão direito para editar e excluir. Mudar o patch de um preset muda

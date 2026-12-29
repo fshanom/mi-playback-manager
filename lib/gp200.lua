@@ -58,7 +58,7 @@ function G.iniciar(ligada)
     G.erro = 'Este REAPER é antigo demais para escanear. Atualize para a versão 7.'
     return
   end
-  if reaper.GetPlayState() ~= 0 then G.erro = 'Pare a música antes de escanear.'; return end
+  if reaper.GetPlayState() ~= 0 then G.erro = 'O REAPER está tocando ou em pausa. Para escanear, ele precisa estar parado.'; return end
   local ent = achar(reaper.GetNumMIDIInputs(), reaper.GetMIDIInputName)
   local sai = achar(reaper.GetNumMIDIOutputs(), reaper.GetMIDIOutputName)
   if not ent or not sai then

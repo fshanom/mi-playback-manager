@@ -11,6 +11,7 @@ local C = T.cor
 
 local edicao = nil        -- { preset = nil|preset, nome, patch, abrir }
 local excluir = nil       -- preset esperando a confirmação
+local escolha = nil       -- escolher um patch na lista toda: { feito(preset), busca, abrir }
 local escanear = nil      -- { abrir, de, ate, nomes }
 
 function UI.iniciar(imgui, contexto, fontes) ImGui, ctx, F = imgui, contexto, fontes end
@@ -90,14 +91,20 @@ local function ajustes()
   ImGui.EndPopup(ctx)
 end
 
+local aba = 'programar'
+
 local function topo()
-  ImGui.AlignTextToFramePadding(ctx)
-  rotulo('MI PEDALBOARD')
-  ImGui.SameLine(ctx, 0, 16)
-  if ImGui.Button(ctx, (P.aviso and 'Saída: ' .. P.dados.saida or 'Pronta: ' .. P.saida.nome) .. '##saida') then
-    ImGui.OpenPopup(ctx, 'ajustes')
-  end
-  dica('Por onde o REAPER manda as trocas. Clique para mudar a saída ou o canal.')
+  if botao('PROGRAMAR', 0, aba == 'programar') then aba = 'programar' end
+  ImGui.SameLine(ctx, 0, 6)
+  if botao('PATCHES', 0, aba == 'patches') then aba = 'patches' end
+  dica('A lista de patches da pedaleira: escanear, renomear e testar.')
+  ImGui.PushFont(ctx, F.botao)
+  local w = ImGui.CalcTextSize(ctx, 'AJUSTES') + 28
+  ImGui.PopFont(ctx)
+  ImGui.SameLine(ctx)
+  ImGui.SetCursorPosX(ctx, ImGui.GetCursorPosX(ctx) + ImGui.GetContentRegionAvail(ctx) - w)
+  if botao('AJUSTES', w) then ImGui.OpenPopup(ctx, 'ajustes') end
+  dica('Saída: ' .. (P.saida and P.saida.nome or P.dados.saida))
   ajustes()
   if P.aviso then
     ImGui.PushTextWrapPos(ctx, 0)
@@ -225,7 +232,13 @@ local function janela_escanear()
       ImGui.PushTextWrapPos(ctx, 400)
       ImGui.Text(ctx, G.erro or '')
       ImGui.PopTextWrapPos(ctx)
-      if botao('TENTAR DE NOVO', 160, true) then G.iniciar(P.saida_ligada) end
+      local rodando = reaper.GetPlayState() ~= 0
+      if escanear.parando and not rodando then
+        escanear.parando = nil
+        G.iniciar(P.saida_ligada)
+      elseif botao(rodando and 'PARAR E ESCANEAR' or 'TENTAR DE NOVO', 190, true) then
+        if rodando then escanear.parando = true; reaper.OnStopButton() else G.iniciar(P.saida_ligada) end
+      end
       ImGui.SameLine(ctx)
       fechar = botao('FECHAR', 120)
     end
@@ -236,80 +249,236 @@ local function janela_escanear()
   end
 end
 
-local function lista_presets(cursor, agora)
+-- programar --------------------------------------------------------------------------------
+
+local recado, recado_ate = nil, 0
+local function avisar(txt) recado, recado_ate = txt, reaper.time_precise() + 6 end
+
+local function escolher(feito) escolha = { feito = feito, busca = '', abrir = true } end
+
+local function tocar_parar(tocando)
+  if tocando then reaper.OnStopButtonEx(P.proj) else reaper.OnPlayButtonEx(P.proj) end
+end
+
+local function ir_para(pos, tocando) reaper.SetEditCurPos2(P.proj, pos, true, tocando) end
+
+local function musica(r, tocando)
+  ImGui.PushFont(ctx, F.medio)
+  ImGui.SetNextItemWidth(ctx, -1)
+  if ImGui.BeginCombo(ctx, '##musica', r and r.nome or 'Escolha a música', ImGui.ComboFlags_HeightLarge) then
+    for i, m in ipairs(Rg.lista) do
+      if ImGui.Selectable(ctx, m.nome .. '##' .. i, m == r) then
+        if tocando then reaper.OnStopButtonEx(P.proj) end
+        ir_para(m.ini, false)
+      end
+      if m == r and ImGui.IsWindowAppearing(ctx) then ImGui.SetScrollHereY(ctx) end
+    end
+    ImGui.EndCombo(ctx)
+  end
+  ImGui.PopFont(ctx)
+end
+
+-- Tocando, o patch clicado vira uma troca naquele ponto exato. Parado, só testa.
+local function apertar(p, r, lista, tocando)
+  P.testar(p)
+  if tocando and r then
+    local pos = reaper.GetPlayPositionEx(P.proj)
+    P.fixar_pads(r, lista)
+    P.por(p, pos)
+    avisar(('Gravado: %s no compasso %s.'):format(p.nome, compasso(pos, r)))
+  else
+    avisar('Testando ' .. P.rotulo(p) .. '.')
+  end
+end
+
+local function transporte(r, tocando)
+  local w = (ImGui.GetContentRegionAvail(ctx) - 8) / 2
+  ImGui.BeginDisabled(ctx, r == nil)
+  if botao('DO COMEÇO', w) then
+    if tocando then reaper.OnStopButtonEx(P.proj) end
+    ir_para(r.ini, false)
+    reaper.OnPlayButtonEx(P.proj)
+  end
+  ImGui.EndDisabled(ctx)
+  dica('Toca a música desde o início.')
+  ImGui.SameLine(ctx, 0, 8)
+  if botao((tocando and 'PARAR' or 'PLAY') .. '##play', w, tocando) then tocar_parar(tocando) end
+  dica('Barra de espaço.')
+  -- sempre uma linha: os patches não podem sair do lugar
+  local txt = recado and reaper.time_precise() < recado_ate and recado
+    or tocando and 'Clique num patch para gravar aqui.'
+    or 'Parado, o clique só testa o som.'
+  ImGui.AlignTextToFramePadding(ctx)
+  ImGui.TextColored(ctx, tocando and C.diag or C.cinza_c, txt)
+  if P.pode_desfazer() then
+    ImGui.SameLine(ctx)
+    ImGui.SetCursorPosX(ctx, ImGui.GetCursorPosX(ctx) + math.max(0, ImGui.GetContentRegionAvail(ctx) - 82))
+    if ImGui.Button(ctx, 'Desfazer', 82, 0) then P.desfazer(); avisar('Desfeito.') end
+    dica('Desfaz a última troca posta ou mudada aqui.')
+  end
+end
+
+local function desenhar_pads(lista, r, agora, tocando)
   local larg = ImGui.GetContentRegionAvail(ctx)
-  local testar = 76
-  for _, p in ipairs(P.dados.presets) do
-    ImGui.PushID(ctx, p.id)
-    local vale = agora and agora.id == p.id
+  local cols = larg >= 640 and 4 or 2
+  local w = (larg - 8 * (cols - 1)) / cols
+  for i = 1, math.min(#lista + 1, P.MAX_PADS) do
+    local p = lista[i]
+    if (i - 1) % cols > 0 then ImGui.SameLine(ctx, 0, 8) end
+    ImGui.PushID(ctx, 'pad' .. i)
+    local vale = p and agora and p.id == agora.id
     if vale then
       ImGui.PushStyleColor(ctx, ImGui.Col_Button, C.diag)
       ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, 0xF5F1E4FF)
       ImGui.PushStyleColor(ctx, ImGui.Col_Text, C.funeral)
     end
-    ImGui.PushStyleVar(ctx, ImGui.StyleVar_ButtonTextAlign, 0, 0.5)
-    local clicou = ImGui.Button(ctx, p.patch .. '    ' .. p.nome .. '##por', larg - testar - 8, 0)
+    ImGui.PushStyleVar(ctx, ImGui.StyleVar_ButtonTextAlign, p and 0 or 0.5, 0.5)
+    local clicou = ImGui.Button(ctx, p and ('%d   %s'):format(i, p.nome) or '+ Patch', w, 46)
     ImGui.PopStyleVar(ctx)
     if vale then ImGui.PopStyleColor(ctx, 3) end
-    dica('Põe a troca para este patch no cursor do REAPER. Botão direito: editar ou excluir.')
-    if ImGui.BeginPopupContextItem(ctx, 'menu') then
-      if ImGui.MenuItem(ctx, 'Editar') then edicao = { preset = p, nome = p.nome, patch = p.patch, abrir = true } end
-      if ImGui.MenuItem(ctx, 'Excluir') then excluir = { preset = p, abrir = true } end
-      ImGui.EndPopup(ctx)
+    if p then
+      -- no apertar, não no soltar: a troca é no tempo da música
+      if ImGui.IsItemClicked(ctx, ImGui.MouseButton_Left) then apertar(p, r, lista, tocando) end
+      dica(P.rotulo(p) .. '. Tecla ' .. i .. '. Botão direito: mudar ou tirar daqui.')
+      if ImGui.BeginPopupContextItem(ctx, 'menu') then
+        if ImGui.MenuItem(ctx, 'Mudar o patch') then
+          escolher(function(novo) lista[i] = novo; P.guardar_pads(r, lista) end)
+        end
+        if ImGui.MenuItem(ctx, 'Tirar daqui') then table.remove(lista, i); P.guardar_pads(r, lista) end
+        ImGui.EndPopup(ctx)
+      end
+    elseif clicou then
+      escolher(function(novo) P.por_no_pad(r, lista, novo) end)
     end
-    ImGui.SameLine(ctx)
-    ImGui.BeginDisabled(ctx, P.saida == nil)
-    if ImGui.Button(ctx, 'Testar', testar, 0) then P.testar(p) end
-    ImGui.EndDisabled(ctx)
-    dica('Manda o patch agora pela saída do topo, a mesma das trocas do show. Não precisa do cabo USB.')
     ImGui.PopID(ctx)
-    if clicou then P.por(p, cursor) end
   end
 end
 
--- trocas da música ------------------------------------------------------------------------
-
-local function lista_trocas(trocas, r, agora)
-  local daqui = {}
-  for _, t in ipairs(trocas) do if P.musica_em(t.pos) == r then daqui[#daqui + 1] = t end end
-  if #daqui == 0 then
-    ImGui.PushTextWrapPos(ctx, 0)
-    ImGui.TextColored(ctx, C.cinza_e, 'Nenhuma troca aqui. Ponha o cursor onde o patch muda e clique num preset.')
-    ImGui.PopTextWrapPos(ctx)
+-- O patch de uma linha: os da música primeiro, e a lista toda em "Outro patch...".
+local function combo_patch(linha, r, lista, herda)
+  local t = linha.troca
+  local txt = t and (t.preset and t.preset.nome or 'Patch excluído da lista') .. (t.mudo and '  (muda)' or '')
+    or herda and herda.nome or 'escolha'
+  local function por(p)
+    P.por_no_pad(r, lista, p)
+    P.por(p, t and t.pos or linha.pos)
+  end
+  if not t then ImGui.PushStyleColor(ctx, ImGui.Col_Text, C.cinza_e) end
+  local aberto = ImGui.BeginCombo(ctx, '##patch', txt)
+  if not t then ImGui.PopStyleColor(ctx) end
+  if not aberto then
+    if not t and herda then dica('Continua o patch anterior. Clique para trocar aqui.') end
     return
   end
-  if r and daqui[1].pos > r.ini + 0.05 then
-    ImGui.PushTextWrapPos(ctx, 0)
-    ImGui.TextColored(ctx, C.cinza_c, 'Sem troca no começo: o REAPER repete a última troca que vier antes na linha do tempo, mesmo de outra música.')
-    ImGui.PopTextWrapPos(ctx)
+  for i, p in ipairs(lista) do
+    if ImGui.Selectable(ctx, p.nome .. '##' .. i, t and t.id == p.id) then por(p) end
   end
-  local tirar
+  ImGui.Separator(ctx)
+  if ImGui.Selectable(ctx, 'Outro patch...') then escolher(por) end
+  ImGui.EndCombo(ctx)
+end
+
+-- A música inteira em ordem: cada marker com o seu patch e, entre eles, as trocas gravadas no play.
+local function lista_partes(trocas, r, lista, onde, tocando)
+  local partes, soltas = P.partes(r, trocas)
+  local linhas = {}
+  for _, p in ipairs(partes) do linhas[#linhas + 1] = p end
+  for _, t in ipairs(soltas) do linhas[#linhas + 1] = { pos = t.pos, troca = t } end
+  table.sort(linhas, function(a, b) return a.pos < b.pos end)
   local larg = ImGui.GetContentRegionAvail(ctx)
-  for i, t in ipairs(daqui) do
-    ImGui.PushID(ctx, i)
-    local nome = t.preset and P.rotulo(t.preset) or 'Preset excluído da lista'
-    if t.mudo then nome = nome .. '  (muda)' end
+  local col = math.floor(larg * 0.42)
+  local atual, herda, tirar
+  for i, l in ipairs(linhas) do if l.pos <= onde + 0.02 then atual = i end end
+  for i, l in ipairs(linhas) do
+    ImGui.PushID(ctx, ('%.4f'):format(l.pos))
     local x = ImGui.GetCursorPosX(ctx)
-    if ImGui.Selectable(ctx, '##ir', agora and agora.item == t.item, 0, larg - 76, 0) then
-      reaper.SetEditCurPos2(P.proj, t.pos, true, false)
+    if ImGui.Selectable(ctx, '##ir', i == atual, 0, col - 8, ImGui.GetFrameHeight(ctx)) then ir_para(l.pos, tocando) end
+    dica(l.nome and 'Compasso ' .. compasso(l.pos, r) .. '. Clique para ir até aqui.' or 'Troca gravada no play. Clique para ir até aqui.')
+    ImGui.SameLine(ctx, x + (l.nome and 6 or 20))
+    ImGui.AlignTextToFramePadding(ctx)
+    ImGui.TextColored(ctx, l.nome and C.diag or C.cinza_c, l.nome or compasso(l.pos, r))
+    ImGui.SameLine(ctx, x + col)
+    ImGui.SetNextItemWidth(ctx, larg - col - 34)
+    combo_patch(l, r, lista, herda)
+    if l.troca then
+      ImGui.SameLine(ctx, x + larg - 28)
+      if ImGui.Button(ctx, '×', 28, 0) then tirar = l.troca end
+      dica('Tira esta troca.')
+      if l.troca.preset and not l.troca.mudo then herda = l.troca.preset end
     end
-    dica('Leva o cursor até esta troca.')
-    ImGui.SameLine(ctx, x + 6)
-    ImGui.TextColored(ctx, C.cinza_c, compasso(t.pos, r))
-    ImGui.SameLine(ctx, x + 70)
-    ImGui.Text(ctx, nome)
-    ImGui.SameLine(ctx, x + larg - 68)
-    if ImGui.SmallButton(ctx, 'Tirar') then tirar = t end
     ImGui.PopID(ctx)
   end
-  if tirar then P.tirar(tirar) end
+  if tirar then P.fixar_pads(r, lista); P.tirar(tirar) end
+end
+
+local function janela_escolha()
+  if escolha and escolha.abrir then ImGui.OpenPopup(ctx, 'Escolher patch'); escolha.abrir = false end
+  if ImGui.BeginPopupModal(ctx, 'Escolher patch', nil, ImGui.WindowFlags_AlwaysAutoResize) then
+    local e = escolha
+    if not e then ImGui.CloseCurrentPopup(ctx); ImGui.EndPopup(ctx); return end
+    local pronto
+    ImGui.PushStyleColor(ctx, ImGui.Col_FrameBg, 0x45484AFF)
+    ImGui.SetNextItemWidth(ctx, 340)
+    if ImGui.IsWindowAppearing(ctx) then ImGui.SetKeyboardFocusHere(ctx) end
+    _, e.busca = ImGui.InputTextWithHint(ctx, '##busca', 'Buscar pelo nome ou número', e.busca)
+    ImGui.PopStyleColor(ctx)
+    local busca = P.simples(e.busca)
+    if ImGui.BeginChild(ctx, 'escolher', 340, 300, ImGui.ChildFlags_Border) then
+      for _, p in ipairs(P.dados.presets) do
+        if P.simples(p.patch .. ' ' .. p.nome):find(busca, 1, true) then
+          if ImGui.Selectable(ctx, p.patch .. '    ' .. p.nome .. '##' .. p.id) then
+            e.feito(p)
+            pronto = true
+          end
+        end
+      end
+      ImGui.EndChild(ctx)
+    end
+    if botao('CANCELAR', 120) then pronto = true end
+    if pronto then escolha = nil; ImGui.CloseCurrentPopup(ctx) end
+    ImGui.EndPopup(ctx)
+  end
+end
+
+local function teclas(lista, r, tocando)
+  if not ImGui.IsWindowFocused(ctx, ImGui.FocusedFlags_RootAndChildWindows) then return end
+  if ImGui.IsAnyItemActive(ctx) or ImGui.IsPopupOpen(ctx, '', ImGui.PopupFlags_AnyPopup) then return end
+  for i, p in ipairs(lista) do
+    if ImGui.IsKeyPressed(ctx, ImGui['Key_' .. i], false) or ImGui.IsKeyPressed(ctx, ImGui['Key_Keypad' .. i], false) then
+      apertar(p, r, lista, tocando)
+    end
+  end
+  if ImGui.IsKeyPressed(ctx, ImGui.Key_Space, false) then tocar_parar(tocando) end
+end
+
+local function lista_presets()
+  local larg = ImGui.GetContentRegionAvail(ctx)
+  for _, p in ipairs(P.dados.presets) do
+    ImGui.PushID(ctx, p.id)
+    local x = ImGui.GetCursorPosX(ctx)
+    ImGui.AlignTextToFramePadding(ctx)
+    ImGui.TextColored(ctx, C.cinza_c, p.patch)
+    ImGui.SameLine(ctx, x + 60)
+    ImGui.Text(ctx, p.nome)
+    ImGui.SameLine(ctx, x + larg - 184)
+    ImGui.BeginDisabled(ctx, P.saida == nil)
+    if ImGui.Button(ctx, 'Testar', 74, 0) then P.testar(p) end
+    ImGui.EndDisabled(ctx)
+    dica('Manda o patch agora para a pedaleira. Não precisa do cabo USB.')
+    ImGui.SameLine(ctx, 0, 6)
+    if ImGui.Button(ctx, 'Editar', 70, 0) then edicao = { preset = p, nome = p.nome, patch = p.patch, abrir = true } end
+    ImGui.SameLine(ctx, 0, 6)
+    if ImGui.Button(ctx, '×', 28, 0) then excluir = { preset = p, abrir = true } end
+    dica('Excluir da lista. Pede confirmação.')
+    ImGui.PopID(ctx)
+  end
 end
 
 -- Desenha um quadro. Devolve false quando a janela foi fechada.
 function UI.desenhar()
   T.aplicar(ImGui, ctx)
   ImGui.PushFont(ctx, F.corpo)
-  ImGui.SetNextWindowSize(ctx, 460, 760, ImGui.Cond_FirstUseEver)
+  ImGui.SetNextWindowSize(ctx, 460, 860, ImGui.Cond_FirstUseEver)
   ImGui.SetNextWindowSizeConstraints(ctx, 360, 420, 10000, 10000)
   local visivel, aberto = ImGui.Begin(ctx, 'MI Pedalboard', true, ImGui.WindowFlags_NoCollapse)
   if visivel then
@@ -322,42 +491,38 @@ function UI.desenhar()
 
     topo()
     ImGui.Spacing(ctx)
-    ImGui.PushFont(ctx, F.medio)
-    ImGui.Text(ctx, r and r.nome or 'Fora de uma música')
-    ImGui.PopFont(ctx)
-    ImGui.TextColored(ctx, C.cinza_c, (tocando and 'Tocando' or 'Cursor') .. ' no compasso ' .. compasso(onde, r)
-      .. (agora and agora.preset and '  ·  ' .. P.rotulo(agora.preset) or ''))
-    ImGui.Spacing(ctx)
-
-    local _, alt = ImGui.GetContentRegionAvail(ctx)
-    rotulo('TROCAS DESTA MÚSICA')
-    if ImGui.BeginChild(ctx, 'trocas', 0, math.max(90, alt * 0.3), ImGui.ChildFlags_Border) then
-      lista_trocas(trocas, r, agora)
-      ImGui.EndChild(ctx)
-    end
-    ImGui.AlignTextToFramePadding(ctx)
-    rotulo('PRESETS')
-    ImGui.SameLine(ctx)
-    if ImGui.SmallButton(ctx, '+ Novo') then edicao = { nome = '', patch = '', abrir = true } end
-    ImGui.SameLine(ctx)
-    ImGui.BeginDisabled(ctx, tocando)
-    if ImGui.SmallButton(ctx, 'Escanear pedalboard') then
-      escanear = { abrir = true, nomes = false }
-      G.iniciar(P.saida_ligada)
-    end
-    ImGui.EndDisabled(ctx)
-    dica('Traz os nomes dos patches da GP-200 ligada no cabo USB. Só leitura.')
-    if tocando then
-      ImGui.SameLine(ctx)
-      ImGui.TextColored(ctx, C.cinza_e, 'a troca entra no cursor, não onde está tocando')
-    end
-    if ImGui.BeginChild(ctx, 'presets', 0, 0, ImGui.ChildFlags_Border) then
-      if #P.dados.presets == 0 then
-        ImGui.TextColored(ctx, C.cinza_e, 'Nenhum preset ainda. Clique em + Novo.')
+    if aba == 'programar' then
+      musica(r, tocando)
+      if r then
+        local pads = P.pads(r, trocas)
+        transporte(r, tocando)
+        desenhar_pads(pads, r, agora, tocando)
+        ImGui.Spacing(ctx)
+        rotulo('PATCH DE CADA PARTE')
+        local _, resto = ImGui.GetContentRegionAvail(ctx)
+        if ImGui.BeginChild(ctx, 'partes', 0, math.max(120, resto), ImGui.ChildFlags_Border) then
+          lista_partes(trocas, r, pads, onde, tocando)
+          ImGui.EndChild(ctx)
+        end
+        teclas(pads, r, tocando)
+      else
+        ImGui.TextColored(ctx, C.cinza_c, 'Escolha a música acima para ver as partes dela.')
       end
-      lista_presets(cursor, agora)
-      ImGui.EndChild(ctx)
+    else
+      if botao('ESCANEAR PEDALBOARD') then
+        escanear = { abrir = true, nomes = false }
+        G.iniciar(P.saida_ligada)
+      end
+      dica('Traz os nomes dos patches da GP-200 ligada no cabo USB. Só leitura.')
+      ImGui.SameLine(ctx)
+      if botao('+ NOVO') then edicao = { nome = '', patch = '', abrir = true } end
+      if ImGui.BeginChild(ctx, 'presets', 0, 0, ImGui.ChildFlags_Border) then
+        if #P.dados.presets == 0 then ImGui.TextColored(ctx, C.cinza_e, 'Nenhum patch ainda. Escaneie ou clique em + NOVO.') end
+        lista_presets()
+        ImGui.EndChild(ctx)
+      end
     end
+    janela_escolha()
     janela_edicao(trocas)
     janela_excluir(trocas)
     janela_escanear()

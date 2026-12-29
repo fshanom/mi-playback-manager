@@ -3,6 +3,7 @@
 local R = {}
 
 R.lista = {}      -- regiões em ordem de timeline
+R.markers = {}    -- { pos, nome }, em ordem
 R.por_guid = {}
 R.por_nome = {}
 R.por_idx = {}
@@ -17,7 +18,7 @@ local function guid_da_regiao(proj, enum_idx)
 end
 
 local function ler(proj)
-  local lista, por_guid, por_nome, por_idx = {}, {}, {}, {}
+  local lista, por_guid, por_nome, por_idx, markers = {}, {}, {}, {}, {}
   local i = 0
   while true do
     local rv, isrgn, pos, fim, nome, idx, cor = reaper.EnumProjectMarkers3(proj, i)
@@ -28,6 +29,8 @@ local function ler(proj)
         cor = cor, guid = guid_da_regiao(proj, i),
       }
       lista[#lista + 1] = r
+    else
+      markers[#markers + 1] = { pos = pos, nome = nome ~= '' and nome or 'Marker ' .. idx }
     end
     i = i + 1
   end
@@ -41,6 +44,8 @@ local function ler(proj)
     por_nome[r.nome] = por_nome[r.nome] or r
     por_idx[r.idx] = r
   end
+  table.sort(markers, function(a, b) return a.pos < b.pos end)
+  R.markers = markers
   R.lista, R.por_guid, R.por_nome, R.por_idx = lista, por_guid, por_nome, por_idx
 end
 
