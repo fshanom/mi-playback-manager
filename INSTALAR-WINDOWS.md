@@ -101,8 +101,10 @@ As trocas de patch já vêm marcadas no projeto. O computador só precisa mandar
    - Não achou a saída? **AJUSTES** → **SAÍDA DO PEDALBOARD** → escolha a que tem **SINCO** no nome.
 4. Aba **PATCHES** → **Testar** em dois patches diferentes: a pedaleira tem que trocar.
 5. Dê play numa música que tem trocas e confira se ela troca sozinha.
+6. Toque uma música que tenha mudança de blocos ou de volume e **pare no meio**: o som tem que voltar ao do
+   patch na hora. No show, deixe o MI Playback aberto: é ele que devolve o volume quando a música para.
 
-O cabo USB da GP-200 só é preciso para **ESCANEAR PEDALBOARD**. Para tocar, não.
+O cabo USB da GP-200 só é preciso para **ESCANEAR PEDALBOARD** e **MEDIR O KNOB**. Para tocar, não.
 
 Os patches são os da pedaleira: a troca manda só o número (ex.: `04-C`). Em outra GP-200, o som desse
 número tem que ser o mesmo.
