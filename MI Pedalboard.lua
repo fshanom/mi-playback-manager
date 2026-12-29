@@ -18,6 +18,7 @@ local T = require 'tema'
 local Rg = require 'regioes'
 local P = require 'pedaleira'
 local UI = require 'ui_pedaleira'
+local E = require 'efeitos'
 
 math.randomseed(math.floor(reaper.time_precise() * 1000) % 2147483647)
 if reaper.set_action_options then reaper.set_action_options(1 | 4) end
@@ -47,6 +48,7 @@ local function quadro()
     arquivo_atual, visto, ultima_saida = arquivo, nil, -10
   end
   Rg.atualizar(proj)
+  E.vigiar()
   local agora = reaper.time_precise()
   if agora - ultima_saida > 2 then
     P.acertar_saida()

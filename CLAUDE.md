@@ -93,6 +93,9 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
   ao valor. Por isso só módulo entra na linha do tempo; trecho de CTL antigo fica vazio.
 - `lib/efeitos.lua`: trechos de módulo na faixa PEDALBOARD CTL, logo acima da PEDALBOARD: não inverter, senão
   o "desliga" de outra música chega depois do patch (chase na ordem das faixas). O manager também aponta a saída dela, por `P.acertar_saida`.
+- Trecho `<cc>:1` = contrário do patch de onde começa (`preset.mod`, lido no escaneamento; os blocos do patch
+  foram conferidos na GP-200 dele em 2026-12-29). Ao parar, o REAPER manda 0 nos CCs: `E.vigiar` (nas duas
+  janelas) devolve o módulo que o patch traz ligado.
 - `lib/gp200.lua` (escanear): SysEx não oficial, só leitura; confere o número do patch na resposta e
   não importa nada se algo vier errado. `MIDI_GetRecentInputEvent` entrega blocos de 384 bytes. Funcionou
   na GP-200 dele em 2026-12-29; numa porta virtual o macOS corta depois de uns 100 KB (não é o REAPER).

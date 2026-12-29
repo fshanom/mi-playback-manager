@@ -121,10 +121,11 @@ o dongle, mesmo com as janelas fechadas.
 - **Por parte:** escolha o patch ao lado de cada marker. Sem escolha, continua o patch anterior.
 - **No play:** dê play (espaço) e clique num patch, ou use as teclas 1 a 8. A troca entra naquele ponto exato,
   sem encaixar no compasso e sem mexer nas outras. Parado, o clique só testa. *Desfazer* tira a última.
-- **Efeitos (módulos):** na lista, *+ efeito* liga o efeito na parte inteira, do marker até o próximo.
-  Tocando, um clique no efeito (teclas Q a I) começa e outro termina; sem o segundo, vai até o fim da música.
-  Ficam na faixa PEDALBOARD CTL. O CTL não entra: a GP-200 o inverte a cada mensagem; escolha os
-  módulos que ele aciona. Deixe o efeito desligado no patch: ao fim do trecho, e ao parar, ele desliga.
+- **Efeitos (módulos):** botão claro = ligado. Cada clique troca (teclas Q a I) e fica gravado: tocando, na hora;
+  parado, onde está o cursor. O 1º clique faz o contrário do patch (desliga o que ele traz ligado, liga o que
+  não traz) e o 2º devolve; sem o 2º, vai até o fim da música ou até o próximo trecho dele. Clicar duas vezes no
+  mesmo lugar tira. O que cada patch traz ligado vem do *ESCANEAR PEDALBOARD*: mudou o patch na pedaleira,
+  escaneie de novo. Ficam na faixa PEDALBOARD CTL. O CTL não entra: a GP-200 o inverte a cada mensagem.
 - **Os patches da música:** até 8. A janela sugere os que ela já usa e os que têm o nome dela; *+ Patch* põe
   outro e o botão direito muda ou tira.
 - **Mexer:** arraste, copie, corte ou apague os itens no REAPER, como qualquer outro. Com a janela

@@ -27,6 +27,7 @@ local UI = require 'ui'
 local MIDI = require 'midi'
 local MiShow = require 'mishow'
 local Ped = require 'pedaleira'
+local Efeitos = require 'efeitos'
 
 math.randomseed(math.floor(reaper.time_precise() * 1000) % 2147483647)
 
@@ -132,6 +133,8 @@ local function quadro_motor()
     local ok2, err2 = xpcall(quadro_pedaleira, debug.traceback)
     if not ok2 then registrar_erro('pedalboard', err2) end
   end
+  local ok3, err3 = xpcall(Efeitos.vigiar, debug.traceback)
+  if not ok3 then registrar_erro('efeitos', err3) end
   if agora - ultimo_batimento > 0.25 then
     reaper.SetExtState('MI_PLAYBACK', 'vivo', tostring(agora), false)
     ultimo_batimento = agora

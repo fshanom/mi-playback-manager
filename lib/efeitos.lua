@@ -1,4 +1,8 @@
--- Efeitos da GP-200 na linha do tempo: módulos ligados (ou desligados) por um trecho.
+-- Efeitos da GP-200 na linha do tempo: módulos trocados de estado por um trecho.
+--
+-- O trecho ("<cc>:1") faz o contrário do que o patch dali traz: liga o que está desligado, desliga o que está
+-- ligado, e no fim devolve. O que cada patch traz vem do escaneamento (preset.mod); sem isso, vale desligado.
+-- "<cc>:0" é o formato antigo, que sempre desliga.
 --
 -- Cada trecho é um item MIDI na faixa PEDALBOARD CTL, com P_EXT:MI_EFEITO = "<cc>:<1 liga | 0 desliga>".
 -- Arrastar ou aparar o item no REAPER muda o trecho. O comando vai repetido (a cada 0,25 s
@@ -41,10 +45,30 @@ local function partes_da_chave(chave)
   return tonumber(cc), liga == '1' and 127 or 0
 end
 
--- Manda agora, sem passar pela faixa.
-function E.mandar(chave, liga)
+local indice = {}
+for i, c in ipairs(CMD.modulos) do indice[c[2]] = i end
+
+-- O patch que vale em pos traz este módulo ligado? nil se não se sabe.
+function E.no_patch(trocas, cc, pos)
+  local t = P.valendo(trocas, pos)
+  local mod = t and t.preset and t.preset.mod
+  if mod and indice[cc] then return mod:sub(indice[cc], indice[cc]) == '1' end
+end
+
+-- O trecho liga (true) ou desliga (false)? Quem decide é o patch de onde ele começa.
+function E.liga(trocas, chave, pos)
   local cc, valor = partes_da_chave(chave)
-  P.mandar_cc(cc, liga and valor or 127 - valor)
+  return valor == 127 and not E.no_patch(trocas, cc, pos)
+end
+
+-- O módulo está ligado em pos?
+function E.ligado(trocas, trechos, chave, pos)
+  local t = E.valendo(trechos, chave, pos)
+  if t then return E.liga(trocas, chave, t.pos) end
+  local cc, valor = partes_da_chave(chave)
+  local no_patch = E.no_patch(trocas, cc, pos)
+  if no_patch == nil then return valor == 0 end
+  return no_patch
 end
 
 -- Os trechos do projeto, em ordem: { item, chave, cc, pos, fim }.
@@ -71,17 +95,18 @@ function E.valendo(trechos, chave, pos)
   end
 end
 
--- O efeito vale do começo ao fim de [de, ate]?
-function E.cobre(trechos, chave, de, ate)
-  for _, t in ipairs(trechos) do
-    if t.chave == chave and not t.mudo and t.pos < de + JUNTO and t.fim > ate - JUNTO then return true end
-  end
-  return false
+function E.rotulo(trocas, t)
+  local desliga = E.serve(t.chave) and t.chave:sub(-1) == '1' and not E.liga(trocas, t.chave, t.pos)
+  return E.nome(t.chave) .. (desliga and ' desl.' or '')
 end
 
 local function eventos(t, trocas)
   if not E.serve(t.chave) then return {} end
-  local cc, valor = partes_da_chave(t.chave)
+  local cc = partes_da_chave(t.chave)
+  local liga = E.liga(trocas, t.chave, t.pos)
+  local volta = E.no_patch(trocas, cc, t.fim - 0.01 - 0.005)   -- antes de um patch que comece no fim
+  if volta == nil then volta = not liga end
+  local valor = liga and 127 or 0
   local st = 0xB0 | P.dados.canal - 1
   local tempos = {}
   local function por(seg) if seg >= t.pos and seg < t.fim - 0.03 then tempos[#tempos + 1] = seg end end
@@ -93,7 +118,7 @@ local function eventos(t, trocas)
   table.sort(tempos)
   local ev = {}
   for _, seg in ipairs(tempos) do ev[#ev + 1] = { seg, string.char(st, cc, valor) } end
-  ev[#ev + 1] = { t.fim - 0.01, string.char(st, cc, 127 - valor) }
+  ev[#ev + 1] = { t.fim - 0.01, string.char(st, cc, volta and 127 or 0) }
   return ev
 end
 
@@ -101,7 +126,7 @@ end
 function E.acertar(trocas)
   local n = 0
   for _, t in ipairs(E.trechos()) do
-    if t.fim - t.pos > 0.05 and P.arrumar_item(t, t.fim, E.nome(t.chave), eventos(t, trocas)) then n = n + 1 end
+    if t.fim - t.pos > 0.05 and P.arrumar_item(t, t.fim, E.rotulo(trocas, t), eventos(t, trocas)) then n = n + 1 end
   end
   return n
 end
@@ -136,14 +161,15 @@ end
 
 function E.tirar(t) E.definir(t.chave, t.pos, t.fim, false) end
 
--- Tocando: começa o efeito aqui, até o fim da música; de novo, termina aqui. Devolve se ligou.
+-- Troca o estado do efeito em pos, até o fim da música; de novo, devolve em pos. Devolve se começou um
+-- trecho e, no 2º clique em cima do 1º, que ele sumiu.
 function E.apertar(chave, r, pos)
   local trechos = E.trechos()
   local t = E.valendo(trechos, chave, pos)
-  E.mandar(chave, not t)
+  P.mandar_cc(partes_da_chave(chave), E.ligado(P.trocas(), trechos, chave, pos) and 0 or 127)
   if t then
     E.definir(chave, pos, t.fim, false)
-    return false
+    return false, pos < t.pos + JUNTO
   end
   local ate = r.fim
   for _, o in ipairs(trechos) do
@@ -155,12 +181,39 @@ function E.apertar(chave, r, pos)
   return true
 end
 
+-- Ao parar, o REAPER manda 0 em todo CC que ficou diferente de 0, e isso desligaria um módulo que o patch
+-- traz ligado. Logo depois, devolve cada módulo usado ao que vale ali. Chamar a cada quadro.
+local tocava, onde, devolver_em
+function E.vigiar()
+  if not P.proj or not reaper.ValidatePtr(P.proj, 'ReaProject*') then return end
+  local estado = reaper.GetPlayStateEx(P.proj)
+  local agora = reaper.time_precise()
+  if estado & 1 == 1 then
+    tocava, onde, devolver_em = P.proj, reaper.GetPlayPositionEx(P.proj), nil
+    return
+  end
+  if tocava == P.proj then devolver_em = agora + 0.15 end
+  tocava = nil
+  if not devolver_em or agora < devolver_em then return end
+  devolver_em = nil
+  local trocas, trechos, vistos = P.trocas(), E.trechos(), {}
+  for _, t in ipairs(trechos) do
+    if E.serve(t.chave) and not vistos[t.cc] then
+      vistos[t.cc] = true
+      local vale = E.no_patch(trocas, t.cc, onde)
+      local aqui = estado & 2 == 2 and E.valendo(trechos, t.chave, onde)
+      if aqui then vale = E.liga(trocas, t.chave, aqui.pos) end
+      if vale ~= nil then P.mandar_cc(t.cc, vale and 127 or 0) end
+    end
+  end
+end
+
 -- Os efeitos à mão numa música: os escolhidos e os que ela já usa.
 function E.da_musica(r, trechos)
   local m = P.achar_pads(r)
   local lista, tem = {}, {}
   local function por(c) if E.serve(c) and not tem[c] and #lista < E.MAX then tem[c] = true; lista[#lista + 1] = c end end
-  for _, c in ipairs(m and m.efeitos or {}) do por(c) end
+  for _, c in ipairs(m and m.efeitos or { '55:1', '56:1', '54:1', '49:1' }) do por(c) end
   for _, t in ipairs(trechos) do if P.musica_em(t.pos) == r then por(t.chave) end end
   return lista
 end

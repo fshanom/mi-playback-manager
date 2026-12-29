@@ -17,7 +17,7 @@ G.ULTIMO = 255              -- os testes baixam este número
 
 G.estado = nil   -- nil | 'lendo' | 'pronto' | 'erro'
 G.erro = nil
-G.lidos = {}     -- { { n = 0..255, nome } }
+G.lidos = {}     -- { { n = 0..255, nome, mod } }
 G.atual = 0
 
 function G.pedido(n)
@@ -42,6 +42,26 @@ function G.nome(dados)
   if n ~= n2 then return nil end
   local nome = dados:sub(29, 44):match('^[^\0]*'):gsub('[^\x20-\x7E]', ''):match('^%s*(.-)%s*$')
   return n, nome
+end
+
+-- Quais módulos o patch traz ligados: '0' ou '1' para cada um, na ordem de comandos_gp200.modulos.
+-- O patch tem 11 blocos de 72 bytes a partir do 121º: 14 00 44 00, número do bloco, ligado (1) ou não (0).
+local BLOCO = { 0, 2, 3, 4, 5, 6, 7, 8, 9, 1 }   -- PRE DST AMP NR CAB EQ MOD DLY RVB WAH
+function G.modulos(partes)
+  local ordem = {}
+  for pos in pairs(partes) do ordem[#ordem + 1] = pos end
+  table.sort(ordem)
+  for i, pos in ipairs(ordem) do ordem[i] = partes[pos] end
+  local dados = table.concat(ordem)
+  if #dados ~= TOTAL then return nil end
+  local lista = {}
+  for i, n in ipairs(BLOCO) do
+    local a = 121 + n * 72
+    local ligado = dados:byte(a + 5)
+    if dados:sub(a, a + 4) ~= '\x14\0\x44\0' .. string.char(n) or ligado > 1 then return nil end
+    lista[i] = ligado
+  end
+  return table.concat(lista)
 end
 
 local function achar(quantos, nome_de)
@@ -121,7 +141,7 @@ function G.quadro()
     if n ~= G.atual then
       return falhou(('A GP-200 respondeu de um jeito que eu não conheço no patch %d. Nada foi importado.'):format(G.atual + 1))
     end
-    if nome ~= '' then G.lidos[#G.lidos + 1] = { n = n, nome = nome } end
+    if nome ~= '' then G.lidos[#G.lidos + 1] = { n = n, nome = nome, mod = G.modulos(G.partes) } end
     G.partes, G.falhas = nil, 0
     if G.atual == G.ULTIMO then G.estado = 'pronto'; return end
     G.atual, G.pedir_em = G.atual + 1, agora + PAUSA
