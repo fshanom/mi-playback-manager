@@ -5,7 +5,7 @@ Leva uns 10 minutos. Só precisa de internet para o ReaPack e o ReaImGui (passos
 **Você vai precisar de:**
 
 - REAPER 7 ou mais novo (64 bits), instalado e aberto pelo menos uma vez;
-- o arquivo `mi-playback-manager-v0.4.0.zip` (ou a versão mais nova).
+- o arquivo `mi-playback-manager-v….zip` da versão mais nova.
 
 > Já tem o ReaPack e o ReaImGui? Pule direto para o **passo 3**.
 > Na dúvida, siga tudo: o instalador confere e avisa o que falta.
@@ -89,7 +89,25 @@ O instalador procura o REAPER normal (pasta `%APPDATA%\REAPER`). Para o portáti
 Embaixo do modo MIDI aparece **"Último recebido"**: se apertar o controlador e nada aparecer,
 a entrada dele não está ligada (passo 1).
 
-## 6. Antes do primeiro ensaio
+## 6. Ligar a pedaleira (Valeton GP-200)
+
+As trocas de patch já vêm marcadas no projeto. O computador só precisa mandar pelo dongle.
+
+1. Ligue o dongle (**SINCO**) no USB **antes** de abrir o REAPER, e o receptor na pedaleira.
+2. **Options → Preferences** (Ctrl+P) → dispositivos MIDI, na parte de **saídas** (**MIDI Outputs**).
+   Duplo clique em **SINCO** → marque **Enable output** → **OK**.
+3. Na janela do MI Playback, clique em **PEDALBOARD**.
+   - Apareceu um aviso em vermelho? Ele diz o que falta.
+   - Não achou a saída? **AJUSTES** → **SAÍDA DO PEDALBOARD** → escolha a que tem **SINCO** no nome.
+4. Aba **PATCHES** → **Testar** em dois patches diferentes: a pedaleira tem que trocar.
+5. Dê play numa música que tem trocas e confira se ela troca sozinha.
+
+O cabo USB da GP-200 só é preciso para **ESCANEAR PEDALBOARD**. Para tocar, não.
+
+Os patches são os da pedaleira: a troca manda só o número (ex.: `04-C`). Em outra GP-200, o som desse
+número tem que ser o mesmo.
+
+## 7. Antes do primeiro ensaio
 
 1. Abra o projeto do show (cada música é uma região).
 2. Na tela **MONTAR**: **Adicionar as que faltam**, arraste para a ordem do show, escolha
@@ -124,5 +142,7 @@ continuam. Feche e abra a janela do MI Playback depois.
 | A janela não aparece | Actions → **MI Playback Manager** → Run (se estava aberta, rodar fecha; rode de novo). |
 | O controlador não faz nada | Passo 5.1 (Enable input). Na janela, modo **MIDI**: veja se aparece "Último recebido". |
 | O MIDI só falha quando outro app está na frente | Rode o instalador de novo ou, na janela, clique **DESLIGAR** no aviso da checagem sobre o áudio. |
+| A pedaleira não troca | Passo 6. Feche outros programas que usem o MIDI do dongle: no Windows, muitas vezes só um consegue por vez. Confira também se o receptor não está conectado ao computador por Bluetooth. |
+| Abriu o projeto e faltam sons ou plugins | O Windows não abre plugins **AU** do Mac. Essas faixas precisam ir em áudio no projeto. |
 | A música não para no fim / a emenda não entra | Veja a checagem no rodapé da tela MONTAR e clique no botão do aviso. |
 | A letra da janela parece diferente da identidade | A fonte da banda (ITC Avant Garde) não está instalada. Opcional: botão direito nos `.ttf` de `memorias-idoneas-identidade\fontes\principal-itc-avant-garde\` → **Instalar**. |
