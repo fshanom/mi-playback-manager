@@ -89,6 +89,10 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
   O pad age no apertar (`IsItemClicked`), não no soltar.
 - Aviso do Bluetooth: só com o receptor (`MidiPortA`) conectado. O Chocolate (`FootCtrlPlus`) tem o mesmo nome de
   porta no REAPER; quem diferencia é o `system_profiler`, em segundo plano.
+- GP-200 medida pelo USB em 2026-12-29: CTL (CC 69) inverte a cada mensagem, com 127 ou 0; módulo (CC 56) obedece
+  ao valor. Por isso só módulo entra na linha do tempo; trecho de CTL antigo fica vazio.
+- `lib/efeitos.lua`: trechos de módulo na faixa PEDALBOARD CTL, logo acima da PEDALBOARD: não inverter, senão
+  o "desliga" de outra música chega depois do patch (chase na ordem das faixas). O manager também aponta a saída dela, por `P.acertar_saida`.
 - `lib/gp200.lua` (escanear): SysEx não oficial, só leitura; confere o número do patch na resposta e
   não importa nada se algo vier errado. `MIDI_GetRecentInputEvent` entrega blocos de 384 bytes. Funcionou
   na GP-200 dele em 2026-12-29; numa porta virtual o macOS corta depois de uns 100 KB (não é o REAPER).

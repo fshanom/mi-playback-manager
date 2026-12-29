@@ -21,6 +21,7 @@ local PATCHES = require 'patches_gp200'
 local P = {}
 
 P.FAIXA = 'PEDALBOARD'
+P.FAIXA_CTL = 'PEDALBOARD CTL'     -- efeitos (efeitos.lua); fica acima, para o patch sair por último
 local FAIXA_ANTIGA = 'PEDALEIRA'   -- nome até a versão 0.6
 P.dados = nil            -- { saida, canal, bpm, presets = { { id, nome, patch } } }
 P.proj = nil
@@ -81,7 +82,12 @@ local function normalizar(d)
     if type(m) == 'table' and type(m.ids) == 'table' then
       local ids = {}
       for _, id in ipairs(m.ids) do if vistos[id] and #ids < P.MAX_PADS then ids[#ids + 1] = id end end
-      pads[#pads + 1] = { regiao = m.regiao, nome = tostring(m.nome or ''), ids = ids }
+      local ef
+      if type(m.efeitos) == 'table' then
+        ef = {}
+        for _, c in ipairs(m.efeitos) do if type(c) == 'string' and c:match('^%d+:[01]$') then ef[#ef + 1] = c end end
+      end
+      pads[#pads + 1] = { regiao = m.regiao, nome = tostring(m.nome or ''), ids = ids, efeitos = ef }
     end
   end
   d.pads = pads
@@ -251,10 +257,18 @@ function P.faixa(proj)
   return por_nome
 end
 
+function P.faixa_ctl()
+  for i = 0, reaper.CountTracks(P.proj) - 1 do
+    local tr = reaper.GetTrack(P.proj, i)
+    local _, marca = reaper.GetSetMediaTrackInfo_String(tr, MARCA_FAIXA, '', false)
+    if marca == 'ctl' then return tr end
+  end
+end
+
 -- Aponta a faixa para a saída certa deste computador. Devolve true se mexeu.
 -- Sem o dongle, deixa como está: não troca por outra saída.
 function P.acertar_saida()
-  local tr = P.faixa()
+  local tr, ctl = P.faixa(), P.faixa_ctl()
   if tr then
     local _, nome = reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', '', false)
     if nome == FAIXA_ANTIGA then reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', P.FAIXA, true) end
@@ -273,38 +287,56 @@ function P.acertar_saida()
     P.aviso = ('"%s" está desligada em Preferences > MIDI Devices: ligue com Enable output.'):format(s.nome)
   elseif tr and reaper.GetMediaTrackInfo_Value(tr, 'B_MUTE') == 1 then
     P.aviso = 'A faixa PEDALBOARD está muda: nada vai para o pedalboard.'
+  elseif ctl and reaper.GetMediaTrackInfo_Value(ctl, 'B_MUTE') == 1 then
+    P.aviso = 'A faixa PEDALBOARD CTL está muda: os efeitos não vão para o pedalboard.'
   elseif receptor_no_bluetooth(s) then
     P.aviso = 'O receptor do pedalboard está conectado por Bluetooth, e assim o dongle não chega nele. Desconecte o MidiPortA no Bluetooth do computador.'
   else
     P.aviso = nil
   end
-  if not tr then return false end
   local valor = s.num << 5   -- canal 0 = manda como está no item
-  if reaper.GetMediaTrackInfo_Value(tr, 'I_MIDIHWOUT') == valor then return false end
-  reaper.SetMediaTrackInfo_Value(tr, 'I_MIDIHWOUT', valor)
-  return true
+  local mexeu = false
+  for _, f in pairs({ tr, ctl }) do
+    if reaper.GetMediaTrackInfo_Value(f, 'I_MIDIHWOUT') ~= valor then
+      reaper.SetMediaTrackInfo_Value(f, 'I_MIDIHWOUT', valor)
+      mexeu = true
+    end
+  end
+  return mexeu
 end
 
-local function criar_faixa()
-  local tr = P.faixa()
-  if tr then return tr end
-  local i = reaper.CountTracks(P.proj)
+local function nova_faixa(i, nome, marca)
   if reaper.InsertTrackInProject then reaper.InsertTrackInProject(P.proj, i, 0)
   else reaper.InsertTrackAtIndex(i, false) end
-  tr = reaper.GetTrack(P.proj, i)
-  reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', P.FAIXA, true)
-  reaper.GetSetMediaTrackInfo_String(tr, MARCA_FAIXA, '1', true)
+  local tr = reaper.GetTrack(P.proj, i)
+  reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', nome, true)
+  reaper.GetSetMediaTrackInfo_String(tr, MARCA_FAIXA, marca, true)
   reaper.SetMediaTrackInfo_Value(tr, 'B_MAINSEND', 0)
   P.acertar_saida()
   return tr
 end
 
+local function criar_faixa()
+  return P.faixa() or nova_faixa(reaper.CountTracks(P.proj), P.FAIXA, '1')
+end
+
+function P.criar_faixa_ctl()
+  if P.faixa_ctl() then return P.faixa_ctl() end
+  local n = reaper.GetMediaTrackInfo_Value(criar_faixa(), 'IP_TRACKNUMBER')   -- conta a partir de 1
+  return nova_faixa(math.floor(n) - 1, P.FAIXA_CTL, 'ctl')
+end
+
 -- Manda direto para a pedaleira, sem passar pela faixa (botão de testar). Sai pelo mesmo
 -- lugar das trocas do show, mesmo com a GP-200 no cabo USB: o cabo é só para escanear.
-function P.testar(p)
+function P.testar(p) return P.mandar(P.msgs_patch(P.numero(p.patch), P.dados.canal)) end
+
+-- Um comando avulso (CTRL, módulo, volume...): ver comandos_gp200.lua.
+function P.mandar_cc(cc, valor) return P.mandar({ string.char(0xB0 | P.dados.canal - 1, cc, valor) }) end
+
+function P.mandar(msgs)
   local s = P.achar_saida()
   if not s then return false end
-  for _, m in ipairs(P.msgs_patch(P.numero(p.patch), P.dados.canal)) do
+  for _, m in ipairs(msgs) do
     if reaper.APIExists('SendMIDIMessageToHardware') then
       reaper.SendMIDIMessageToHardware(s.num, m)
     else
@@ -382,8 +414,8 @@ local function empacotar(take, ev, fim)
   return table.concat(partes)
 end
 
--- Deixa um item igual ao que a troca pede. Devolve true se mexeu.
-local function acertar(t, fim)
+-- Deixa um item com este fim, nome e eventos. Devolve true se mexeu.
+function P.arrumar_item(t, fim, nome, ev)
   local it, mexeu = t.item, false
   local take = reaper.GetActiveTake(it)
   if not take or not reaper.TakeIsMIDI(take) then return false end
@@ -398,10 +430,9 @@ local function acertar(t, fim)
     reaper.SetMediaItemInfo_Value(it, 'D_LENGTH', fim - t.pos); mexeu = true
     t.fim = fim
   end
-  local nome = P.rotulo(t.preset)
   local _, atual = reaper.GetSetMediaItemTakeInfo_String(take, 'P_NAME', '', false)
   if atual ~= nome then reaper.GetSetMediaItemTakeInfo_String(take, 'P_NAME', nome, true); mexeu = true end
-  local buf = empacotar(take, eventos(t, t.pos, fim), fim)
+  local buf = empacotar(take, ev, fim)
   local ok, tem = reaper.MIDI_GetAllEvts(take, '')
   if not ok or tem ~= buf then
     reaper.MIDI_SetAllEvts(take, buf)
@@ -424,13 +455,15 @@ function P.acertar_trocas()
     local fim = r and r.fim or (prox and prox.pos) or t.fim
     if prox and prox.pos < fim then fim = prox.pos end
     if fim - t.pos < 0.01 then fim = t.fim end
-    if t.preset and acertar(t, fim) then n = n + 1 end
+    if t.preset and P.arrumar_item(t, fim, P.rotulo(t.preset), eventos(t, t.pos, fim)) then n = n + 1 end
   end
+  if P.acertar_efeitos then n = n + P.acertar_efeitos(lista) end
   if n > 0 then reaper.UpdateArrange() end
   return n
 end
 
-local function com_undo(nome, f)
+local com_undo
+function P.com_undo(nome, f)
   reaper.Undo_BeginBlock2(P.proj)
   reaper.PreventUIRefresh(1)
   local ok, err = xpcall(f, debug.traceback)
@@ -439,6 +472,8 @@ local function com_undo(nome, f)
   reaper.UpdateArrange()
   if not ok then error(err, 0) end
 end
+
+com_undo = P.com_undo
 
 -- Põe a troca em pos. Se já há uma ali, só muda o patch dela.
 function P.por(preset, pos)   -- também com a música tocando: o REAPER só repete o mesmo patch, na mesma hora
@@ -465,11 +500,14 @@ local SEM_ACENTO = { ['á']='a', ['à']='a', ['â']='a', ['ã']='a', ['é']='e',
   ['Ê']='e', ['Í']='i', ['Ó']='o', ['Ô']='o', ['Õ']='o', ['Ú']='u', ['Ç']='c' }
 function P.simples(txt) return (txt:gsub('[\xC3][\x80-\xBF]', SEM_ACENTO):lower()) end
 
-local function achar_pads(r)
+local achar_pads
+function P.achar_pads(r)
   local nome = r and r.nome or ''
   for _, m in ipairs(P.dados.pads) do if r and r.guid and m.regiao == r.guid then return m end end
   for _, m in ipairs(P.dados.pads) do if m.nome == nome then return m end end   -- a música em outro projeto
 end
+
+achar_pads = P.achar_pads
 
 -- Os presets dos pads de uma música. Enquanto ninguém escolheu, sugere os que ela já usa e os que
 -- têm o nome dela ("Movediça Clean"); nomes repetidos em outros bancos ficam de fora.

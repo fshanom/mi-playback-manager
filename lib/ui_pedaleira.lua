@@ -4,6 +4,8 @@ local T = require 'tema'
 local P = require 'pedaleira'
 local Rg = require 'regioes'
 local G = require 'gp200'
+local CMD = require 'comandos_gp200'
+local E = require 'efeitos'
 
 local UI = {}
 local ImGui, ctx, F
@@ -98,6 +100,9 @@ local function topo()
   ImGui.SameLine(ctx, 0, 6)
   if botao('PATCHES', 0, aba == 'patches') then aba = 'patches' end
   dica('A lista de patches da pedaleira: escanear, renomear e testar.')
+  ImGui.SameLine(ctx, 0, 6)
+  if botao('COMANDOS', 0, aba == 'comandos') then aba = 'comandos' end
+  dica('Testa CTL, módulos, volume, knobs e expressão na pedaleira.')
   ImGui.PushFont(ctx, F.botao)
   local w = ImGui.CalcTextSize(ctx, 'AJUSTES') + 28
   ImGui.PopFont(ctx)
@@ -354,6 +359,96 @@ local function desenhar_pads(lista, r, agora, tocando)
   end
 end
 
+-- efeitos: módulos ------------------------------------------------------------------------
+
+local LETRAS = { 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I' }
+local testando = {}      -- chave -> ligado aqui, com a música parada
+
+local function itens_do_menu(ja, feito)
+  local function grupo(titulo, lista, valor)
+    if ImGui.BeginMenu(ctx, titulo) then
+      for _, c in ipairs(lista) do
+        local chave = c[2] .. ':' .. valor
+        if not ja[chave] and ImGui.MenuItem(ctx, E.nome(chave)) then feito(chave) end
+      end
+      ImGui.EndMenu(ctx)
+    end
+  end
+  grupo('Ligar módulo', CMD.modulos, 1)
+  grupo('Desligar módulo', CMD.modulos, 0)
+end
+
+local function conjunto(lista)
+  local c = {}
+  for _, k in ipairs(lista) do c[k] = true end
+  return c
+end
+
+-- Tocando, o 1º clique começa o efeito e o 2º termina. Parado, só testa.
+local function apertar_efeito(chave, r, pads, efeitos, tocando)
+  if tocando then
+    local pos = reaper.GetPlayPositionEx(P.proj)
+    E.guardar(r, pads, efeitos)
+    local ligou = E.apertar(chave, r, pos)
+    avisar(('%s: %s no compasso %s.'):format(E.nome(chave), ligou and 'começa' or 'termina', compasso(pos, r)))
+  else
+    testando[chave] = not testando[chave]
+    E.mandar(chave, testando[chave])
+    avisar(('Testando %s: %s.'):format(E.nome(chave), testando[chave] and 'ligou' or 'voltou'))
+  end
+end
+
+local function desenhar_efeitos(efeitos, trechos, r, pads, onde, tocando)
+  rotulo('EFEITOS')
+  local larg = ImGui.GetContentRegionAvail(ctx)
+  local w = (larg - 24) / 4
+  if tocando then testando = {} end
+  for i = 1, math.min(#efeitos + 1, E.MAX) do
+    local chave = efeitos[i]
+    if (i - 1) % 4 > 0 then ImGui.SameLine(ctx, 0, 8) end
+    ImGui.PushID(ctx, 'ef' .. i)
+    if chave then
+      local aceso = testando[chave] or E.valendo(trechos, chave, onde) ~= nil
+      botao(LETRAS[i] .. '  ' .. E.nome(chave), w, aceso)
+      if ImGui.IsItemClicked(ctx, ImGui.MouseButton_Left) then apertar_efeito(chave, r, pads, efeitos, tocando) end
+      dica('Tocando: um clique começa, outro termina. Parado, só testa. Tecla ' .. LETRAS[i] .. '. Botão direito: tirar daqui.')
+      if ImGui.BeginPopupContextItem(ctx, 'menu') then
+        if ImGui.MenuItem(ctx, 'Tirar daqui') then table.remove(efeitos, i); E.guardar(r, pads, efeitos) end
+        ImGui.EndPopup(ctx)
+      end
+    else
+      if botao('+ Efeito', w) then ImGui.OpenPopup(ctx, 'novo') end
+      if ImGui.BeginPopup(ctx, 'novo') then
+        itens_do_menu(conjunto(efeitos), function(c) efeitos[#efeitos + 1] = c; E.guardar(r, pads, efeitos) end)
+        ImGui.EndPopup(ctx)
+      end
+    end
+    ImGui.PopID(ctx)
+  end
+end
+
+-- Os efeitos de uma parte inteira: marcar liga do marker até o próximo.
+local function efeitos_da_parte(linha, efeitos, trechos, w)
+  local ligados = {}
+  for _, c in ipairs(efeitos) do
+    if E.cobre(trechos, c, linha.pos, linha.ate) then ligados[#ligados + 1] = c end
+  end
+  local txt = #ligados == 0 and '+ efeito' or E.nome(ligados[1]) .. (#ligados > 1 and ' +' .. #ligados - 1 or '')
+  if #ligados == 0 then ImGui.PushStyleColor(ctx, ImGui.Col_Text, C.cinza_e) end
+  if ImGui.Button(ctx, txt .. '##efeitos', w, 0) then ImGui.OpenPopup(ctx, 'efeitos') end
+  if #ligados == 0 then ImGui.PopStyleColor(ctx) end
+  dica('Efeitos ligados nesta parte inteira.')
+  if ImGui.BeginPopup(ctx, 'efeitos') then
+    local tem = conjunto(ligados)
+    for _, c in ipairs(efeitos) do
+      if ImGui.Checkbox(ctx, E.nome(c), tem[c] or false) then E.definir(c, linha.pos, linha.ate, not tem[c]) end
+    end
+    ImGui.Separator(ctx)
+    itens_do_menu(conjunto(efeitos), function(c) E.definir(c, linha.pos, linha.ate, true) end)
+    ImGui.EndPopup(ctx)
+  end
+end
+
 -- O patch de uma linha: os da música primeiro, e a lista toda em "Outro patch...".
 local function combo_patch(linha, r, lista, herda)
   local t = linha.troca
@@ -379,27 +474,49 @@ local function combo_patch(linha, r, lista, herda)
 end
 
 -- A música inteira em ordem: cada marker com o seu patch e, entre eles, as trocas gravadas no play.
-local function lista_partes(trocas, r, lista, onde, tocando)
+local function lista_partes(trocas, r, lista, onde, tocando, efeitos, trechos)
   local partes, soltas = P.partes(r, trocas)
   local linhas = {}
-  for _, p in ipairs(partes) do linhas[#linhas + 1] = p end
+  local ponta = {}         -- começos das partes: um trecho que vai de ponta a ponta aparece nelas
+  for i, p in ipairs(partes) do
+    p.ate = partes[i + 1] and partes[i + 1].pos or r.fim
+    linhas[#linhas + 1] = p
+    ponta[#ponta + 1] = p.pos
+  end
+  ponta[#ponta + 1] = r.fim
+  local function numa_ponta(pos) for _, x in ipairs(ponta) do if math.abs(x - pos) < 0.02 then return true end end end
+  for _, t in ipairs(trechos) do
+    if P.musica_em(t.pos) == r and not (E.serve(t.chave) and numa_ponta(t.pos) and numa_ponta(t.fim)) then linhas[#linhas + 1] = { pos = t.pos, trecho = t } end
+  end
   for _, t in ipairs(soltas) do linhas[#linhas + 1] = { pos = t.pos, troca = t } end
   table.sort(linhas, function(a, b) return a.pos < b.pos end)
   local larg = ImGui.GetContentRegionAvail(ctx)
-  local col = math.floor(larg * 0.42)
+  local col, wef = math.floor(larg * 0.31), 88
   local atual, herda, tirar
   for i, l in ipairs(linhas) do if l.pos <= onde + 0.02 then atual = i end end
   for i, l in ipairs(linhas) do
-    ImGui.PushID(ctx, ('%.4f'):format(l.pos))
+    ImGui.PushID(ctx, ('%.4f%s'):format(l.pos, l.trecho and l.trecho.chave or ''))
     local x = ImGui.GetCursorPosX(ctx)
     if ImGui.Selectable(ctx, '##ir', i == atual, 0, col - 8, ImGui.GetFrameHeight(ctx)) then ir_para(l.pos, tocando) end
-    dica(l.nome and 'Compasso ' .. compasso(l.pos, r) .. '. Clique para ir até aqui.' or 'Troca gravada no play. Clique para ir até aqui.')
+    dica(l.nome and 'Compasso ' .. compasso(l.pos, r) .. '. Clique para ir até aqui.' or 'Gravado no play. Clique para ir até aqui.')
     ImGui.SameLine(ctx, x + (l.nome and 6 or 20))
     ImGui.AlignTextToFramePadding(ctx)
     ImGui.TextColored(ctx, l.nome and C.diag or C.cinza_c, l.nome or compasso(l.pos, r))
     ImGui.SameLine(ctx, x + col)
-    ImGui.SetNextItemWidth(ctx, larg - col - 34)
-    combo_patch(l, r, lista, herda)
+    if l.trecho then
+      ImGui.AlignTextToFramePadding(ctx)
+      ImGui.Text(ctx, E.serve(l.trecho.chave) and ('%s até %s'):format(E.nome(l.trecho.chave), compasso(l.trecho.fim, r)) or E.nome(l.trecho.chave))
+      ImGui.SameLine(ctx, x + larg - 28)
+      if ImGui.Button(ctx, '×', 28, 0) then E.tirar(l.trecho) end
+      dica('Tira este efeito daqui.')
+    else
+      ImGui.SetNextItemWidth(ctx, larg - col - 34 - (l.nome and wef + 6 or 0))
+      combo_patch(l, r, lista, herda)
+    end
+    if l.nome then
+      ImGui.SameLine(ctx, 0, 6)
+      efeitos_da_parte(l, efeitos, trechos, wef)
+    end
     if l.troca then
       ImGui.SameLine(ctx, x + larg - 28)
       if ImGui.Button(ctx, '×', 28, 0) then tirar = l.troca end
@@ -440,12 +557,17 @@ local function janela_escolha()
   end
 end
 
-local function teclas(lista, r, tocando)
+local function teclas(lista, r, tocando, efeitos)
   if not ImGui.IsWindowFocused(ctx, ImGui.FocusedFlags_RootAndChildWindows) then return end
   if ImGui.IsAnyItemActive(ctx) or ImGui.IsPopupOpen(ctx, '', ImGui.PopupFlags_AnyPopup) then return end
   for i, p in ipairs(lista) do
     if ImGui.IsKeyPressed(ctx, ImGui['Key_' .. i], false) or ImGui.IsKeyPressed(ctx, ImGui['Key_Keypad' .. i], false) then
       apertar(p, r, lista, tocando)
+    end
+  end
+  for i, c in ipairs(efeitos) do
+    if ImGui.IsKeyPressed(ctx, ImGui['Key_' .. LETRAS[i]], false) and ImGui.GetKeyMods(ctx) == 0 then
+      apertar_efeito(c, r, lista, efeitos, tocando)
     end
   end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_Space, false) then tocar_parar(tocando) end
@@ -474,6 +596,77 @@ local function lista_presets()
   end
 end
 
+-- comandos ---------------------------------------------------------------------------------
+
+local mandado = {}       -- cc -> último valor mandado daqui (a pedaleira não conta o estado dela)
+local pendente, ultimo_envio = {}, 0
+
+local function mandar(cc, valor)
+  P.mandar_cc(cc, valor)
+  mandado[cc] = valor
+end
+
+local function liga_desliga(lista)
+  local larg = ImGui.GetContentRegionAvail(ctx)
+  local x0 = ImGui.GetCursorPosX(ctx)
+  local cols = larg >= 700 and 3 or 2
+  local w = (larg - 16 * (cols - 1)) / cols
+  local wb = (w - 52 - 6) / 2
+  for i, c in ipairs(lista) do
+    local nome, cc = c[1], c[2]
+    local x = x0 + (i - 1) % cols * (w + 16)
+    if (i - 1) % cols > 0 then ImGui.SameLine(ctx, x) end
+    ImGui.PushID(ctx, cc)
+    ImGui.AlignTextToFramePadding(ctx)
+    ImGui.Text(ctx, nome)
+    ImGui.SameLine(ctx, x + 52)
+    if botao('LIGA', wb, mandado[cc] == 127) then mandar(cc, 127) end
+    dica(('CC %d, valor 127'):format(cc))
+    ImGui.SameLine(ctx, x + 52 + wb + 6)
+    if botao('DESL.', wb, mandado[cc] == 0) then mandar(cc, 0) end
+    dica(('CC %d, valor 0'):format(cc))
+    ImGui.PopID(ctx)
+  end
+end
+
+local function aba_comandos()
+  ImGui.PushTextWrapPos(ctx, 0)
+  ImGui.TextColored(ctx, C.cinza_c, 'Só para testar: vai direto para a pedaleira e nada é gravado. O claro é o último que saiu daqui.')
+  ImGui.PopTextWrapPos(ctx)
+  ImGui.BeginDisabled(ctx, P.saida == nil)
+  ImGui.Spacing(ctx)
+  rotulo('CTL (CADA CLIQUE INVERTE)')
+  local w = (ImGui.GetContentRegionAvail(ctx) - 24) / 4
+  for i, c in ipairs(CMD.ctl) do
+    if (i - 1) % 4 > 0 then ImGui.SameLine(ctx, 0, 8) end
+    if botao(c[1], w) then P.mandar_cc(c[2], 127) end
+    dica('A GP-200 inverte o CTL a cada mensagem. Na música, use os módulos que ele aciona.')
+  end
+  ImGui.Spacing(ctx)
+  rotulo('MÓDULOS')
+  liga_desliga(CMD.modulos)
+  ImGui.Spacing(ctx)
+  rotulo('VALORES (0 A 100)')
+  for _, c in ipairs(CMD.valores) do
+    local nome, cc = c[1], c[2]
+    ImGui.AlignTextToFramePadding(ctx)
+    ImGui.Text(ctx, nome)
+    ImGui.SameLine(ctx, 100)
+    ImGui.SetNextItemWidth(ctx, -1)
+    local v = pendente[cc] or mandado[cc]
+    local mudou, novo = ImGui.SliderInt(ctx, '##' .. cc, v or 0, 0, 100, v and '%d' or 'arraste')
+    if mudou then pendente[cc] = math.max(0, math.min(100, novo)) end
+    dica(('CC %d. Só manda quando você arrasta.'):format(cc))
+  end
+  ImGui.EndDisabled(ctx)
+  -- arrastando, no máximo 20 por segundo: o sem fio não precisa de mais que isso
+  local agora = reaper.time_precise()
+  if next(pendente) and agora - ultimo_envio > 0.05 then
+    for cc, v in pairs(pendente) do mandar(cc, v) end
+    pendente, ultimo_envio = {}, agora
+  end
+end
+
 -- Desenha um quadro. Devolve false quando a janela foi fechada.
 function UI.desenhar()
   T.aplicar(ImGui, ctx)
@@ -497,17 +690,22 @@ function UI.desenhar()
         local pads = P.pads(r, trocas)
         transporte(r, tocando)
         desenhar_pads(pads, r, agora, tocando)
+        local trechos = E.trechos()
+        local efeitos = E.da_musica(r, trechos)
+        desenhar_efeitos(efeitos, trechos, r, pads, onde, tocando)
         ImGui.Spacing(ctx)
-        rotulo('PATCH DE CADA PARTE')
+        rotulo('PATCH E EFEITOS DE CADA PARTE')
         local _, resto = ImGui.GetContentRegionAvail(ctx)
         if ImGui.BeginChild(ctx, 'partes', 0, math.max(120, resto), ImGui.ChildFlags_Border) then
-          lista_partes(trocas, r, pads, onde, tocando)
+          lista_partes(trocas, r, pads, onde, tocando, efeitos, trechos)
           ImGui.EndChild(ctx)
         end
-        teclas(pads, r, tocando)
+        teclas(pads, r, tocando, efeitos)
       else
         ImGui.TextColored(ctx, C.cinza_c, 'Escolha a música acima para ver as partes dela.')
       end
+    elseif aba == 'comandos' then
+      aba_comandos()
     else
       if botao('ESCANEAR PEDALBOARD') then
         escanear = { abrir = true, nomes = false }
