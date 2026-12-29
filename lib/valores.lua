@@ -7,14 +7,19 @@
 -- Knobs 1 e 2 mexem no parâmetro que cada patch pôs neles (preset.k1, k2). A escala (o 0 e o 100 do knob, na
 -- unidade do parâmetro) sai de uma medição na pedaleira (gp200.lua) e fica em P.dados.faixas.
 --
--- Cada mudança é um item na faixa PEDALBOARD CTL com a marca do controle = "<s desde o começo>:<valor>;...".
+-- Cada mudança é um item na faixa do controle, com a marca dele (P_EXT). O que vale é o MIDI do item: cada CC é
+-- um ponto, e pode ser editado à mão no editor MIDI, com as curvas do REAPER. Os poucos CCs que o programa
+-- acrescenta (repetir depois do patch, devolver no fim) ficam anotados na marca, "m2;<ppq>:<valor>;...", para
+-- não virarem pontos. Marca sem "m2" é um item novo ou da 0.8.0: "<s desde o começo>:<valor>[:<forma>];...".
 -- Vale até a próxima mudança do mesmo controle ou a próxima troca de patch, que carrega os valores dela.
 
 local P = require 'pedaleira'
 local E = require 'efeitos'
 
 local JUNTO = 0.02       -- s
-local REPETE = 0.25      -- s: repõe o valor depois de um play no meio (o patch carrega por último)
+local DEPOIS = 0.1       -- s depois do patch, que carrega por último
+local REPETE = 0.5       -- s: tocando, a janela aberta repete o valor parado (play no meio, mensagem perdida)
+local CURVA = '^\xFF\x0FCCBZ '
 
 local todos = {}
 
@@ -23,30 +28,77 @@ local function controle(c)
 local V = { id = c.id, cc = c.cc, nome = c.nome, base = c.base }
 local MARCA, CC = c.marca, c.cc
 
+table.insert(P.marcas, { MARCA, function() return CC end })
+
+-- Os pontos do item: { s desde o começo, valor, forma (0 a 5, do REAPER), tensao, mudo }.
+local function ler(it, pos, fim, txt)
+  local pontos = {}
+  if txt:sub(1, 2) ~= 'm2' then
+    for s, v, f in txt:gmatch('([%d.]+):(%d+):?(%d*)') do
+      pontos[#pontos + 1] = { tonumber(s), math.min(100, math.floor(tonumber(v))), tonumber(f) or 0 }
+    end
+    return pontos
+  end
+  local take = reaper.GetActiveTake(it)
+  if not take or not reaper.TakeIsMIDI(take) then return pontos end
+  local autos = {}
+  for a, v in txt:gmatch('(%d+:(%d+))') do autos[a], autos[v] = true, true end
+  local _, buf = reaper.MIDI_GetAllEvts(take, '')
+  local i, ppq, ultimo = 1, 0, nil
+  while i <= #buf do
+    local salto, bits, msg
+    salto, bits, msg, i = ('i4Bs4'):unpack(buf, i)
+    ppq = ppq + salto
+    if #msg == 3 and msg:byte(1) & 0xF0 == 0xB0 and msg:byte(2) == CC then
+      ultimo = nil
+      local seg = reaper.MIDI_GetProjTimeFromPPQPos(take, ppq)
+      -- cortando, o REAPER recomeça a contagem no 2º pedaço: ali o automático do fim se acha pelo lugar
+      local no_fim = math.abs(seg - fim + 0.015) < 0.01 and autos[tostring(msg:byte(3))]
+      if not no_fim and not autos[('%d:%d'):format(ppq, msg:byte(3))] then
+        ultimo = { seg - pos, math.min(100, msg:byte(3)), bits >> 4, nil, bits & 2 == 2 }
+        pontos[#pontos + 1] = ultimo
+      end
+    elseif ultimo and msg:find(CURVA) and #msg >= 12 then
+      ultimo[4] = ('<f'):unpack(msg, 9)
+    end
+  end
+  return pontos
+end
+
 function V.niveis()
   local lista = {}
-  local tr = P.faixa_ctl()
-  for i = 0, tr and reaper.CountTrackMediaItems(tr) - 1 or -1 do
-    local it = reaper.GetTrackMediaItem(tr, i)
+  for _, i in ipairs(P.itens_ctl()) do
+    local it = i.item
     local _, txt = reaper.GetSetMediaItemInfo_String(it, MARCA, '', false)
-    local pontos = {}
-    for s, v in txt:gmatch('([%d.]+):(%d+)') do
-      pontos[#pontos + 1] = { tonumber(s), math.min(100, math.floor(tonumber(v))) }
-    end
-    if #pontos > 0 then
+    if txt ~= '' then
       local pos = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
-      lista[#lista + 1] = { item = it, pos = pos, fim = pos + reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'),
-        pontos = pontos, mudo = reaper.GetMediaItemInfo_Value(it, 'B_MUTE') == 1 }
+      local fim = pos + reaper.GetMediaItemInfo_Value(it, 'D_LENGTH')
+      lista[#lista + 1] = { item = it, marca = txt, pos = pos, fim = fim,
+        pontos = ler(it, pos, fim, txt), mudo = i.mudo }
     end
   end
   table.sort(lista, function(a, b) return a.pos < b.pos end)
   return lista
 end
 
+-- As curvas do editor, por aproximação: servem para mostrar e repetir; quem toca a curva é o REAPER.
+local FORMAS = { function(x) return x end, function(x) return x * x * (3 - 2 * x) end,
+  function(x) return 1 - (1 - x) ^ 3 end, function(x) return x ^ 3 end, function(x) return x end }
+
+-- O valor em pos e o ponto de onde ele vem. nil antes do primeiro ponto.
 local function valor_em(n, pos)
-  local v = n.pontos[1][2]
-  for _, p in ipairs(n.pontos) do if p[1] <= pos - n.pos + 0.0005 then v = p[2] end end
-  return v
+  local s = pos - n.pos + 0.0005
+  local a, b
+  for _, p in ipairs(n.pontos) do
+    if not p[5] then
+      if p[1] <= s or not a and p[1] <= DEPOIS + 0.02 then a, b = p, nil elseif a and not b then b = p end
+    end
+  end
+  if not a then return nil end
+  local forma = b and FORMAS[a[3]]
+  if not forma or b[1] <= a[1] then return a[2], a end
+  local x = math.max(0, math.min(1, (s - a[1]) / (b[1] - a[1])))
+  return math.floor(a[2] + (b[2] - a[2]) * forma(x) + 0.5), a, b
 end
 
 local function valendo(niveis, pos)
@@ -65,41 +117,76 @@ end
 
 function V.em(trocas, niveis, pos)
   local n = valendo(niveis, pos)
-  if n then return valor_em(n, pos) end
-  return V.do_patch(trocas, pos)
+  return n and valor_em(n, pos) or V.do_patch(trocas, pos)
 end
 
-local function eventos(n, fim, volta)
+local function eventos(n, fim, volta, com_patch)
   local st = string.char(0xB0 | P.dados.canal - 1, CC)
   local ev = {}
-  local function por(seg, v) if seg < fim - 0.012 then ev[#ev + 1] = { seg, st .. string.char(v), #ev } end end
-  for _, p in ipairs(n.pontos) do por(n.pos + p[1], p[2]) end
-  for _, d in ipairs { 0.1 } do por(n.pos + d, valor_em(n, n.pos + d)) end
-  for i = 1, math.floor((fim - n.pos) / REPETE) do
-    local seg = n.pos + i * REPETE
-    por(seg, valor_em(n, seg))
+  local function por(seg, v, forma, tensao, mudo, auto)
+    ev[#ev + 1] = { seg, st .. string.char(v), (forma or 0) << 4 | (mudo and 2 or 0), tensao, auto = auto, ordem = #ev }
   end
-  table.sort(ev, function(a, b) if a[1] == b[1] then return a[3] < b[3] end return a[1] < b[1] end)
-  if volta and volta >= 0 then ev[#ev + 1] = { fim - 0.01, st .. string.char(volta) } end
+  -- item cortado ou aparado pela frente: começa no valor em que a curva estava
+  local v, de, ate = valor_em(n, n.pos)
+  if v and de[1] < -0.0005 then por(n.pos, v, ate and de[3], de[4]) end
+  for _, p in ipairs(n.pontos) do if p[1] >= -0.0005 then por(n.pos + math.max(0, p[1]), p[2], p[3], p[4], p[5]) end end
+  local function automatico(seg, forma)
+    local agora, a, b = valor_em(n, seg)
+    if agora then por(seg, agora, forma or b and a[3], not forma and a[4] or nil, nil, true) end
+  end
+  if com_patch and n.pos + DEPOIS < fim - 0.03 then automatico(n.pos + DEPOIS) end
+  if volta and volta >= 0 then
+    local _, _, b = valor_em(n, fim - 0.02)
+    if b then automatico(fim - 0.02, 0) end          -- senão a linha deslizaria até o valor do patch
+    por(fim - 0.01, volta, 0, nil, nil, true)
+  end
+  table.sort(ev, function(x, y) if x[1] == y[1] then return x.ordem < y.ordem end return x[1] < y[1] end)
   return ev
 end
 
 function V.rotulo(n)
-  local de, ate = n.pontos[1][2], n.pontos[#n.pontos][2]
+  local de, ate = valor_em(n, n.pos), valor_em(n, n.fim - 0.02)
+  if not ate then return c.nome .. ' (vazio)' end
+  de = de or ate
   local un = c.id == 'volume' and '' or '%'
   return de == ate and c.nome .. ' ' .. ate .. un or ('%s %d a %d%s'):format(c.nome, de, ate, un)
+end
+
+-- Repete o valor que vale em pos, se ele não estiver deslizando ali.
+function V.repetir(pos)
+  local n = valendo(V.niveis(), pos)
+  if not n or pos < n.pos + DEPOIS or pos > n.fim - 0.2 then return end
+  local v = valor_em(n, pos)
+  if v and v == valor_em(n, pos - 0.1) and v == valor_em(n, pos + 0.15) then V.mandar(v) end
 end
 
 -- Encurta cada mudança até a próxima ou até a troca de patch, e refaz o MIDI. Sem ponto de undo.
 function V.acertar(trocas)
   local niveis, mexeu = V.niveis(), 0
   for i, n in ipairs(niveis) do
-    local fim, seguido = n.fim, false
+    local fim, seguido, com_patch = n.fim, false, false
     local function ate(pos) if pos > n.pos + JUNTO and pos < fim + JUNTO then fim, seguido = math.min(fim, pos), true end end
-    for _, t in ipairs(trocas) do if not t.mudo then ate(t.pos) end end
+    for _, t in ipairs(trocas) do
+      if not t.mudo then
+        ate(t.pos)
+        if math.abs(t.pos - n.pos) < DEPOIS then com_patch = true end
+      end
+    end
     for j = i + 1, #niveis do if not niveis[j].mudo then ate(niveis[j].pos) end end
     local volta = not seguido and V.do_patch(trocas, fim - 0.015) or nil
-    if fim - n.pos > 0.03 and P.arrumar_item(n, fim, V.rotulo(n), eventos(n, fim, volta)) then mexeu = mexeu + 1 end
+    if fim - n.pos > 0.03 then
+      local ev = eventos(n, fim, volta, com_patch)
+      n.fim = fim
+      local nome = V.rotulo(n)
+      n.fim = n.pos + reaper.GetMediaItemInfo_Value(n.item, 'D_LENGTH')
+      local mudou, autos = P.arrumar_item(n, fim, nome, ev)
+      local marca = 'm2;' .. autos
+      if marca ~= n.marca then
+        reaper.GetSetMediaItemInfo_String(n.item, MARCA, marca, true)
+        mudou = true
+      end
+      if mudou then mexeu = mexeu + 1 end
+    end
   end
   return mexeu
 end
@@ -119,21 +206,17 @@ function V.gravar(r, pos, pontos)
   P.com_undo(c.nome .. ' ' .. pontos[#pontos][2], function()
     V.abrir_espaco(pos, pos + pontos[#pontos][1])
     local txt = {}
-    for i, p in ipairs(pontos) do txt[i] = ('%.3f:%d'):format(p[1], p[2]) end
-    local it = reaper.CreateNewMIDIItemInProj(P.criar_faixa_ctl(), pos, r.fim, false)
+    for i, p in ipairs(pontos) do txt[i] = ('%.3f:%d:%d'):format(p[1], p[2], p[3] or 0) end
+    local it = reaper.CreateNewMIDIItemInProj(P.criar_faixa_ctl(CC), pos, r.fim, false)
     reaper.GetSetMediaItemInfo_String(it, MARCA, table.concat(txt, ';'), true)
     P.acertar_trocas()
   end)
 end
 
--- Uma subida (ou descida) de v0 até v em dur segundos, um passo de volume por vez.
+-- Uma subida (ou descida) de v0 até v em dur segundos: dois pontos ligados por uma linha.
 function V.rampa(v0, v, dur)
   if not v0 or v0 < 0 or v0 == v or dur <= 0 then return { { 0, v } } end
-  local passos = math.min(math.abs(v - v0), math.max(1, math.floor(dur / 0.02)))
-  local pontos = {}
-  for i = 1, passos do pontos[i] = { dur * i / passos, math.floor(v0 + (v - v0) * i / passos + 0.5) } end
-  table.insert(pontos, 1, { 0, v0 })
-  return pontos
+  return { { 0, v0, 1 }, { dur, v } }
 end
 
 function V.tirar(n) P.com_undo('tira ' .. c.nome, function() apagar(n); P.acertar_trocas() end) end
@@ -183,11 +266,22 @@ for i = 1, 2 do
     end }
 end
 
+for _, V in ipairs { M.volume, M.knob1, M.knob2 } do P.controles[#P.controles + 1] = { V.cc, V.nome:upper() } end
+
 local efeitos = P.acertar_efeitos
 P.acertar_efeitos = function(trocas)
   local n = efeitos(trocas)
   for _, V in ipairs(todos) do n = n + V.acertar(trocas) end
   return n
+end
+
+-- Tocando. Dar play no meio carrega o patch por último, e ele apaga o valor: aqui ele volta.
+local repetir_em
+E.ao_tocar = function(pos, agora, comecou)
+  if comecou then repetir_em = agora + 0.12 end
+  if not repetir_em or agora < repetir_em then return end
+  repetir_em = agora + REPETE
+  for _, V in ipairs(todos) do V.repetir(pos) end
 end
 E.ao_parar = function(...) for _, V in ipairs(todos) do V.ao_parar(...) end end
 

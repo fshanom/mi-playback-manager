@@ -21,7 +21,7 @@ local PATCHES = require 'patches_gp200'
 local P = {}
 
 P.FAIXA = 'PEDALBOARD'
-P.FAIXA_CTL = 'PEDALBOARD CTL'     -- efeitos (efeitos.lua); fica acima, para o patch sair por último
+P.FAIXA_CTL = 'PEDALBOARD CTL'     -- pasta com uma faixa por controle; fica acima, para o patch sair por último
 local FAIXA_ANTIGA = 'PEDALEIRA'   -- nome até a versão 0.6
 P.dados = nil            -- { saida, canal, bpm, presets = { { id, nome, patch } } }
 P.proj = nil
@@ -266,18 +266,40 @@ function P.faixa(proj)
   return por_nome
 end
 
-function P.faixa_ctl()
+-- As faixas dos controles, na ordem do projeto: { tr, cc }. Sem cc, é a pasta PEDALBOARD CTL.
+function P.faixas_ctl()
+  local lista = {}
   for i = 0, reaper.CountTracks(P.proj) - 1 do
     local tr = reaper.GetTrack(P.proj, i)
     local _, marca = reaper.GetSetMediaTrackInfo_String(tr, MARCA_FAIXA, '', false)
-    if marca == 'ctl' then return tr end
+    if marca == 'ctl' or marca:match('^ctl:%d+$') then lista[#lista + 1] = { tr = tr, cc = tonumber(marca:match('%d+')) } end
   end
+  return lista
+end
+
+-- Os itens dos controles: { item, mudo }.
+function P.itens_ctl()
+  local lista = {}
+  for _, f in ipairs(P.faixas_ctl()) do
+    local muda = reaper.GetMediaTrackInfo_Value(f.tr, 'B_MUTE') == 1
+    for i = 0, reaper.CountTrackMediaItems(f.tr) - 1 do
+      local it = reaper.GetTrackMediaItem(f.tr, i)
+      lista[#lista + 1] = { item = it, mudo = muda or reaper.GetMediaItemInfo_Value(it, 'B_MUTE') == 1 }
+    end
+  end
+  return lista
 end
 
 -- Aponta a faixa para a saída certa deste computador. Devolve true se mexeu.
 -- Sem o dongle, deixa como está: não troca por outra saída.
 function P.acertar_saida()
-  local tr, ctl = P.faixa(), P.faixa_ctl()
+  local tr, ctls = P.faixa(), P.faixas_ctl()
+  local muda, abaixo       -- nomes das faixas com problema
+  for _, f in ipairs(ctls) do
+    local _, nome = reaper.GetSetMediaTrackInfo_String(f.tr, 'P_NAME', '', false)
+    if reaper.GetMediaTrackInfo_Value(f.tr, 'B_MUTE') == 1 and (not f.cc or reaper.CountTrackMediaItems(f.tr) > 0) then muda = muda or nome end
+    if tr and reaper.GetMediaTrackInfo_Value(f.tr, 'IP_TRACKNUMBER') > reaper.GetMediaTrackInfo_Value(tr, 'IP_TRACKNUMBER') then abaixo = abaixo or nome end
+  end
   if tr then
     local _, nome = reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', '', false)
     if nome == FAIXA_ANTIGA then reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', P.FAIXA, true) end
@@ -296,8 +318,10 @@ function P.acertar_saida()
     P.aviso = ('"%s" está desligada em Preferences > MIDI Devices: ligue com Enable output.'):format(s.nome)
   elseif tr and reaper.GetMediaTrackInfo_Value(tr, 'B_MUTE') == 1 then
     P.aviso = 'A faixa PEDALBOARD está muda: nada vai para o pedalboard.'
-  elseif ctl and reaper.GetMediaTrackInfo_Value(ctl, 'B_MUTE') == 1 then
-    P.aviso = 'A faixa PEDALBOARD CTL está muda: os efeitos não vão para o pedalboard.'
+  elseif muda then
+    P.aviso = ('A faixa %s está muda: o que está nela não vai para o pedalboard.'):format(muda)
+  elseif abaixo then
+    P.aviso = ('A faixa %s precisa ficar acima da PEDALBOARD: arraste para cima.'):format(abaixo)
   elseif receptor_no_bluetooth(s) then
     P.aviso = 'O receptor do pedalboard está conectado por Bluetooth, e assim o dongle não chega nele. Desconecte o MidiPortA no Bluetooth do computador.'
   else
@@ -305,12 +329,14 @@ function P.acertar_saida()
   end
   local valor = s.num << 5   -- canal 0 = manda como está no item
   local mexeu = false
-  for _, f in pairs({ tr, ctl }) do
-    if reaper.GetMediaTrackInfo_Value(f, 'I_MIDIHWOUT') ~= valor then
-      reaper.SetMediaTrackInfo_Value(f, 'I_MIDIHWOUT', valor)
+  local function apontar(f, v)
+    if reaper.GetMediaTrackInfo_Value(f, 'I_MIDIHWOUT') ~= v then
+      reaper.SetMediaTrackInfo_Value(f, 'I_MIDIHWOUT', v)
       mexeu = true
     end
   end
+  if tr then apontar(tr, valor) end
+  for _, f in ipairs(ctls) do apontar(f.tr, f.cc and valor or -1) end   -- a pasta não manda nada
   return mexeu
 end
 
@@ -329,10 +355,71 @@ local function criar_faixa()
   return P.faixa() or nova_faixa(reaper.CountTracks(P.proj), P.FAIXA, '1')
 end
 
-function P.criar_faixa_ctl()
-  if P.faixa_ctl() then return P.faixa_ctl() end
+local function criar_pasta()
+  for _, f in ipairs(P.faixas_ctl()) do if not f.cc then return f.tr end end
   local n = reaper.GetMediaTrackInfo_Value(criar_faixa(), 'IP_TRACKNUMBER')   -- conta a partir de 1
   return nova_faixa(math.floor(n) - 1, P.FAIXA_CTL, 'ctl')
+end
+
+-- As faixas que podem existir dentro da pasta, em ordem: { cc, nome }. efeitos.lua e valores.lua completam.
+P.controles = {}
+
+-- A faixa de um controle, criada na primeira vez que ele é usado.
+function P.criar_faixa_ctl(cc)
+  local ordem = {}
+  for i, c in ipairs(P.controles) do ordem[c[1]] = i end
+  local pasta = criar_pasta()
+  local antes              -- a última faixa que vem antes desta
+  for _, f in ipairs(P.faixas_ctl()) do
+    if f.cc == cc then return f.tr end
+    if f.cc and (ordem[f.cc] or 0) < ordem[cc] then antes = f.tr end
+  end
+  local function nivel(tr, v)
+    if v then reaper.SetMediaTrackInfo_Value(tr, 'I_FOLDERDEPTH', v) end
+    return reaper.GetMediaTrackInfo_Value(tr, 'I_FOLDERDEPTH')
+  end
+  local vizinha = antes or pasta
+  local era = nivel(vizinha)
+  local tr = nova_faixa(math.floor(reaper.GetMediaTrackInfo_Value(vizinha, 'IP_TRACKNUMBER')), P.controles[ordem[cc]][2], 'ctl:' .. cc)
+  if antes then nivel(antes, math.max(0, era)); nivel(tr, math.min(0, era))
+  elseif era == 1 then nivel(tr, 0)
+  else nivel(pasta, 1); nivel(tr, era - 1) end
+  return tr
+end
+
+-- As marcas dos itens que são daqui: { marca, function(texto) -> cc da faixa dele, 'patch' ou nil }.
+P.marcas = { { MARCA_ITEM, function() return 'patch' end } }
+
+-- Leva para a faixa certa o item colado em outra, e separa o que a versão 0.8.0 deixou junto. Sem ponto de undo.
+-- Não tira nada de faixa muda nem de cópia da própria faixa: pode ser guardado de propósito.
+function P.arrumar_faixas()
+  local mudar = {}
+  for i = 0, reaper.CountTracks(P.proj) - 1 do
+    local tr = reaper.GetTrack(P.proj, i)
+    local _, da_faixa = reaper.GetSetMediaTrackInfo_String(tr, MARCA_FAIXA, '', false)
+    if da_faixa == 'ctl' or reaper.GetMediaTrackInfo_Value(tr, 'B_MUTE') == 0 then
+      for j = 0, reaper.CountTrackMediaItems(tr) - 1 do
+        local it = reaper.GetTrackMediaItem(tr, j)
+        local take = reaper.GetActiveTake(it)
+        if take and reaper.TakeIsMIDI(take) then
+          for _, m in ipairs(P.marcas) do
+            local _, txt = reaper.GetSetMediaItemInfo_String(it, m[1], '', false)
+            local vai = txt ~= '' and m[2](txt)
+            if vai then
+              if da_faixa ~= (vai == 'patch' and '1' or 'ctl:' .. vai) then mudar[#mudar + 1] = { it, vai, tr } end
+              break
+            end
+          end
+        end
+      end
+    end
+  end
+  local n = 0
+  for _, m in ipairs(mudar) do
+    local para = m[2] == 'patch' and criar_faixa() or m[2] ~= 'patch' and P.criar_faixa_ctl(m[2])
+    if para ~= m[3] and reaper.MoveMediaItemToTrack(m[1], para) then n = n + 1 end
+  end
+  return n
 end
 
 -- Manda direto para a pedaleira, sem passar pela faixa (botão de testar). Sai pelo mesmo
@@ -411,23 +498,28 @@ local function eventos(t, ini, fim)
   return ev
 end
 
+-- ev: { seg, msg, forma e mudo (bits do REAPER), tensao, auto }. Devolve também onde ficaram os automáticos.
 local function empacotar(take, ev, fim)
-  local partes, ant = {}, 0
-  local function por(ppq, msg)
-    partes[#partes + 1] = string.pack('i4Bs4', ppq - ant, 0, msg)
+  local partes, ant, autos = {}, 0, {}
+  local function por(ppq, msg, bits)
+    partes[#partes + 1] = string.pack('i4Bs4', ppq - ant, bits or 0, msg)
     ant = ppq
   end
   local function ppq(seg) return math.max(ant, math.floor(reaper.MIDI_GetPPQPosFromProjTime(take, seg) + 0.5)) end
-  for _, e in ipairs(ev) do por(ppq(e[1]), e[2]) end
+  for _, e in ipairs(ev) do
+    por(ppq(e[1]), e[2], e[3])
+    if e.auto then autos[#autos + 1] = ('%d:%d'):format(ant, e[2]:byte(3)) end
+    if e[4] then por(ant, '\xFF\x0FCCBZ \0' .. string.pack('<f', e[4])) end   -- curva do editor MIDI
+  end
   por(ppq(fim), '\xB0\x7B\x00')   -- fim do item (o REAPER usa essa mensagem e não a manda)
-  return table.concat(partes)
+  return table.concat(partes), table.concat(autos, ';')
 end
 
--- Deixa um item com este fim, nome e eventos. Devolve true se mexeu.
+-- Deixa um item com este fim, nome e eventos. Devolve true se mexeu, e onde ficaram os eventos automáticos.
 function P.arrumar_item(t, fim, nome, ev)
   local it, mexeu = t.item, false
   local take = reaper.GetActiveTake(it)
-  if not take or not reaper.TakeIsMIDI(take) then return false end
+  if not take or not reaper.TakeIsMIDI(take) then return false, '' end
   if reaper.GetMediaItemInfo_Value(it, 'B_LOOPSRC') ~= 0 then
     reaper.SetMediaItemInfo_Value(it, 'B_LOOPSRC', 0); mexeu = true
   end
@@ -441,22 +533,22 @@ function P.arrumar_item(t, fim, nome, ev)
   end
   local _, atual = reaper.GetSetMediaItemTakeInfo_String(take, 'P_NAME', '', false)
   if atual ~= nome then reaper.GetSetMediaItemTakeInfo_String(take, 'P_NAME', nome, true); mexeu = true end
-  local buf = empacotar(take, ev, fim)
+  local buf, autos = empacotar(take, ev, fim)
   local ok, tem = reaper.MIDI_GetAllEvts(take, '')
   if not ok or tem ~= buf then
     reaper.MIDI_SetAllEvts(take, buf)
     mexeu = true
   end
   if mexeu then reaper.UpdateItemInProject(it) end
-  return mexeu
+  return mexeu, autos
 end
 
 -- Cada troca vai até a próxima, ou até o fim da música. Também conserta o que foi mexido na
 -- mão (arrastar, colar, cortar, aparar) e refaz o MIDI se o patch ou o andamento mudou.
 -- Não cria ponto de undo: assim o ⌘Z continua desfazendo o que a pessoa fez.
 function P.acertar_trocas()
+  local n = P.arrumar_faixas()
   local lista = P.trocas()
-  local n = 0
   for i, t in ipairs(lista) do
     local prox = lista[i + 1]
     while prox and prox.pos - t.pos < COLADO do i = i + 1; prox = lista[i + 1] end

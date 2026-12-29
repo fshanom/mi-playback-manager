@@ -4,13 +4,13 @@
 -- ligado, e no fim devolve. O que cada patch traz vem do escaneamento (preset.mod); sem isso, vale desligado.
 -- "<cc>:0" é o formato antigo, que sempre desliga.
 --
--- Cada trecho é um item MIDI na faixa PEDALBOARD CTL, com P_EXT:MI_EFEITO = "<cc>:<1 liga | 0 desliga>".
+-- Cada trecho é um item MIDI na faixa do módulo (pasta PEDALBOARD CTL), com P_EXT:MI_EFEITO = "<cc>:<1 liga | 0 desliga>".
 -- Arrastar ou aparar o item no REAPER muda o trecho. O comando vai repetido (a cada 0,25 s
 -- e logo depois de cada troca de patch): o módulo obedece ao valor (medido na GP-200 do
 -- Filipe em 2026-12-29), e assim o efeito se acerta depois que o patch carrega, ao dar play no
 -- meio e se o sem fio perder uma mensagem.
 --
--- A faixa fica ACIMA da PEDALBOARD. Medido no REAPER 7.66: ao dar play ele reenvia o último valor de
+-- As faixas ficam ACIMA da PEDALBOARD. Medido no REAPER 7.66: ao dar play ele reenvia o último valor de
 -- cada CC, mesmo o de outra música, na ordem das faixas. Vindo antes, o "desliga" velho é apagado pelo
 -- patch que carrega em seguida; dentro do trecho, a repetição põe o efeito de volta. Parando, ele manda 0.
 
@@ -44,6 +44,11 @@ local function partes_da_chave(chave)
   return tonumber(cc), liga == '1' and 127 or 0
 end
 
+for _, cc in ipairs { 48, 57, 49, 50, 51, 52, 53, 54, 55, 56 } do   -- na ordem do sinal
+  P.controles[#P.controles + 1] = { cc, nomes[cc .. ':1'] }
+end
+table.insert(P.marcas, { MARCA, function(chave) return E.serve(chave) and partes_da_chave(chave) or nil end })
+
 local indice = {}
 for i, c in ipairs(CMD.modulos) do indice[c[2]] = i end
 
@@ -73,14 +78,13 @@ end
 -- Os trechos do projeto, em ordem: { item, chave, cc, pos, fim }.
 function E.trechos()
   local lista = {}
-  local tr = P.faixa_ctl()
-  for i = 0, tr and reaper.CountTrackMediaItems(tr) - 1 or -1 do
-    local it = reaper.GetTrackMediaItem(tr, i)
+  for _, i in ipairs(P.itens_ctl()) do
+    local it = i.item
     local _, chave = reaper.GetSetMediaItemInfo_String(it, MARCA, '', false)
     if nomes[chave] then
       local pos = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
       lista[#lista + 1] = { item = it, chave = chave, cc = partes_da_chave(chave), pos = pos,
-        fim = pos + reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'), mudo = reaper.GetMediaItemInfo_Value(it, 'B_MUTE') == 1 }
+        fim = pos + reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'), mudo = i.mudo }
     end
   end
   table.sort(lista, function(a, b) if a.pos == b.pos then return a.chave < b.chave end return a.pos < b.pos end)
@@ -132,7 +136,7 @@ end
 P.acertar_efeitos = E.acertar
 
 local function criar(chave, de, ate)
-  local it = reaper.CreateNewMIDIItemInProj(P.criar_faixa_ctl(), de, ate, false)
+  local it = reaper.CreateNewMIDIItemInProj(P.criar_faixa_ctl(partes_da_chave(chave)), de, ate, false)
   reaper.GetSetMediaItemInfo_String(it, MARCA, chave, true)
 end
 
@@ -188,7 +192,9 @@ function E.vigiar()
   local estado = reaper.GetPlayStateEx(P.proj)
   local agora = reaper.time_precise()
   if estado & 1 == 1 then
+    local comecou = tocava ~= P.proj
     tocava, onde, devolver_em = P.proj, reaper.GetPlayPositionEx(P.proj), nil
+    if E.ao_tocar and estado & 2 == 0 then E.ao_tocar(onde, agora, comecou) end   -- valores.lua
     return
   end
   if tocava == P.proj then devolver_em = agora + 0.05 end

@@ -125,7 +125,7 @@ o dongle, mesmo com as janelas fechadas.
   parado, onde está o cursor. O 1º clique faz o contrário do patch (desliga o que ele traz ligado, liga o que
   não traz) e o 2º devolve; sem o 2º, vai até o fim da música ou até o próximo trecho dele. Clicar duas vezes no
   mesmo lugar tira. O que cada patch traz ligado vem do *ESCANEAR PEDALBOARD*: mudou o patch na pedaleira,
-  escaneie de novo. Ficam na faixa PEDALBOARD CTL. O CTL não entra: a GP-200 o inverte a cada mensagem.
+  escaneie de novo. Ficam na pasta PEDALBOARD CTL. O CTL não entra: a GP-200 o inverte a cada mensagem.
 - **Volume:** tocando, arraste e o movimento fica gravado. Parado, a mudança entra no cursor, na hora ou deslizando
   em 1, 2 ou 4 compassos. Vale até a próxima mudança ou a próxima troca de patch; *DO PATCH* volta ao volume salvo.
   Usa o knob 3 da GP-200, que precisa estar no volume do patch. Ao parar, o REAPER zera esse knob e o programa
@@ -133,6 +133,10 @@ o dongle, mesmo com as janelas fechadas.
 - **Knobs 1 e 2:** a barra de cada um aparece sozinha nos patches em que o knob controla alguma coisa (isso se escolhe
   na GP-200; salve o patch e escaneie de novo). Na primeira vez, clique em *MEDIR O KNOB*, com o dongle e o cabo USB
   ligados e a música parada: o pedalboard fica mudo por um segundo. Depois funciona como o volume, sem o cabo.
+- **Editar à mão:** cada controle tem a sua faixa dentro da pasta *PEDALBOARD CTL* (PRE, DLY, VOLUME...). Dá para arrastar,
+  aparar, cortar, copiar e colar os itens; colado na faixa errada, ele vai sozinho para a certa. Em volume e knobs, dá
+  também para mexer nos pontos no editor MIDI. Nos blocos, o que conta é o tamanho do item: o MIDI de dentro é refeito.
+  Faça isso com a MI Pedalboard aberta, e deixe a pasta acima da faixa *PEDALBOARD*.
 - **Os patches da música:** até 8. A janela sugere os que ela já usa e os que têm o nome dela; *+ Patch* põe
   outro e o botão direito muda ou tira.
 - **Mexer:** arraste, copie, corte ou apague os itens no REAPER, como qualquer outro. Com a janela

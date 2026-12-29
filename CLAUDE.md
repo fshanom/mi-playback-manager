@@ -91,7 +91,12 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
   porta no REAPER; quem diferencia é o `system_profiler`, em segundo plano.
 - GP-200 medida pelo USB em 2026-12-29: CTL (CC 69) inverte a cada mensagem, com 127 ou 0; módulo (CC 56) obedece
   ao valor. Por isso só módulo entra na linha do tempo; trecho de CTL antigo fica vazio.
-- `lib/efeitos.lua`: trechos de módulo na faixa PEDALBOARD CTL, logo acima da PEDALBOARD: não inverter, senão
+- Controles: pasta PEDALBOARD CTL (marca `ctl`, não manda nada) com uma faixa por controle (`ctl:<cc>`), criada no 1º uso por
+  `P.criar_faixa_ctl(cc)`. `P.arrumar_faixas` (dentro de `acertar_trocas`) leva item colado na faixa errada para a certa e
+  separa projetos da 0.8.0; não mexe em faixa muda. A 0.8.0 não entende projeto já separado.
+- Volume e knobs: o que vale é o MIDI do item (editável à mão; as curvas são do REAPER). Nos módulos o MIDI é sempre refeito.
+  Ao cortar um item, o REAPER recomeça o PPQ do 2º pedaço e põe ele mesmo o valor da curva no corte.
+- `lib/efeitos.lua`: trechos de módulo, em faixas acima da PEDALBOARD: não inverter, senão
   o "desliga" de outra música chega depois do patch (chase na ordem das faixas). O manager também aponta a saída dela, por `P.acertar_saida`.
 - Trecho `<cc>:1` = contrário do patch de onde começa (`preset.mod`, lido no escaneamento; os blocos do patch
   foram conferidos na GP-200 dele em 2026-12-29). Ao parar, o REAPER manda 0 nos CCs: `E.vigiar` (nas duas
