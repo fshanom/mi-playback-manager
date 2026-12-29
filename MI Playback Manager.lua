@@ -40,6 +40,7 @@ local function criar_contexto()
 end
 criar_contexto()
 UI.iniciar(ImGui, ctx, fontes)
+pcall(T.instalar_icones)
 
 -- projeto ----------------------------------------------------------------------
 

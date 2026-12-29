@@ -190,9 +190,20 @@ local function abrir_pedaleira()
   if id ~= 0 then reaper.Main_OnCommand(id, 0) end
 end
 
-local function barra_topo(sl)
+local selo, selo_ctx
+local function marca()
+  if selo_ctx ~= ctx then selo, selo_ctx = T.selo(ImGui, ctx), ctx end   -- a tela pode ter sido recriada
+  if selo then
+    local h = ImGui.GetFrameHeight(ctx)
+    ImGui.Image(ctx, selo, h * 1.6, h)   -- o selo é 192 × 120
+    ImGui.SameLine(ctx, 0, 8)
+  end
   ImGui.AlignTextToFramePadding(ctx)
-  rotulo('MI PLAYBACK')
+  rotulo(selo and 'PLAYBACK' or 'MI PLAYBACK')
+end
+
+local function barra_topo(sl)
+  marca()
   ImGui.SameLine(ctx, 0, 16)
 
   local travado = M.tocando and not M.fora_do_set

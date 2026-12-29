@@ -19,6 +19,9 @@ Resumo: precisa do **ReaImGui** (pelo ReaPack); o **SWS** é opcional. Os instal
 preferências que o show precisa (com backup do `reaper.ini`) e abrem o REAPER rodando
 `Instalar no REAPER.lua`, que registra as ações, confere as extensões e abre a janela.
 
+**Ícone na barra do REAPER:** ao abrir, o MI Playback deixa o selo da banda na lista de ícones. Clique com o
+botão direito na barra > *Customize toolbar...*, escolha *MI Playback Manager* > *Set icon...* > `mi_playback`.
+
 Para mandar para outra máquina: `./empacotar.sh` gera `dist/mi-playback-manager-v<versão>.zip`.
 Para levar o show inteiro para outro Mac (os dois apps, luz, telão e projeto), siga o
 **[passo a passo do MI Stage Designer](https://github.com/fshanom/mi-stage-designer#passo-a-passo-o-show-em-outro-mac)**.

@@ -42,6 +42,31 @@ local function arquivo(nome)
   return nil
 end
 
+local RAIZ = debug.getinfo(1, 'S').source:match('^@(.*[/\\])lib[/\\]') or ''
+
+-- O selo da banda, anexado ao contexto (nil se o arquivo faltar: a tela fica só com o texto).
+function T.selo(ImGui, ctx)
+  local ok, img = pcall(ImGui.CreateImage, RAIZ .. 'icones/selo-mi.png')
+  if not ok or not img then return nil end
+  ImGui.Attach(ctx, img)
+  return img
+end
+
+-- Deixa o selo na lista de ícones das barras do REAPER (30, 45 e 60 px, conforme a tela).
+function T.instalar_icones()
+  local base = reaper.GetResourcePath() .. '/Data/toolbar_icons/'
+  for sub, arq in pairs({ [''] = 'mi_playback', ['150/'] = 'mi_playback_150', ['200/'] = 'mi_playback_200' }) do
+    local destino = base .. sub .. 'mi_playback.png'
+    local de = not reaper.file_exists(destino) and io.open(RAIZ .. 'icones/' .. arq .. '.png', 'rb')
+    if de then
+      reaper.RecursiveCreateDirectory(base .. sub, 0)
+      local para = io.open(destino, 'wb')
+      if para then para:write(de:read('a')); para:close() end
+      de:close()
+    end
+  end
+end
+
 -- Cria e anexa as fontes ao contexto. Sem a Avant Garde instalada, cai na fonte do sistema.
 function T.fontes(ImGui, ctx)
   local md   = arquivo('ITCAvantGardeStd-Md.ttf')
