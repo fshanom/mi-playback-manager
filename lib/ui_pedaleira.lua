@@ -9,6 +9,7 @@ local E = require 'efeitos'
 
 local UI = {}
 local ImGui, ctx, F
+local icones             -- nome do bloco -> desenho (icones_blocos.lua)
 local C = T.cor
 
 local edicao = nil        -- { preset = nil|preset, nome, patch, abrir }
@@ -16,7 +17,10 @@ local excluir = nil       -- preset esperando a confirmação
 local escolha = nil       -- escolher um patch na lista toda: { feito(preset), busca, abrir }
 local escanear = nil      -- { abrir, de, ate, nomes }
 
-function UI.iniciar(imgui, contexto, fontes) ImGui, ctx, F = imgui, contexto, fontes end
+function UI.iniciar(imgui, contexto, fontes)
+  ImGui, ctx, F = imgui, contexto, fontes
+  icones = require 'icones_blocos' (ImGui)
+end
 function UI.trocar_contexto(contexto, fontes) ctx, F = contexto, fontes end
 
 local function rotulo(txt, cor)
@@ -419,7 +423,7 @@ local function desenhar_efeitos(trechos, r, pads, onde, trocas)
   end
   local larg = ImGui.GetContentRegionAvail(ctx)
   local cols = larg >= 900 and 10 or 5
-  local w, h = (larg - 8 * (cols - 1)) / cols, 62
+  local w, h = (larg - 8 * (cols - 1)) / cols, 80
   local dl = ImGui.GetWindowDrawList(ctx)
   local function texto(fonte, cor, txt, x, y, centro)
     ImGui.PushFont(ctx, fonte)
@@ -442,8 +446,9 @@ local function desenhar_efeitos(trechos, r, pads, onde, trocas)
     if ImGui.IsItemClicked(ctx, ImGui.MouseButton_Left) then apertar_efeito(b.chave, r, pads) end
     dica(b[2] .. '. Claro = ligado. Cada clique troca: tocando, na hora; parado, onde está o cursor. Tecla ' .. b[3] .. '.')
     texto(F.rotulo, aceso and C.funeral or C.cinza_c, b[3], x + 6, y + 4)
-    texto(F.medio, aceso and C.funeral or C.diag, b[1], x, y + 17, true)
-    texto(F.rotulo, aceso and C.funeral or C.cinza_c, b[2], x, y + 42, true)
+    icones[b[1]](dl, aceso and C.funeral or C.diag, x + w / 2 - 14, y + 6)
+    texto(F.medio, aceso and C.funeral or C.diag, b[1], x, y + 37, true)
+    texto(F.rotulo, aceso and C.funeral or C.cinza_c, b[2], x, y + 61, true)
   end
 end
 
