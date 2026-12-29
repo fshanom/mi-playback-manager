@@ -191,11 +191,12 @@ function E.vigiar()
     tocava, onde, devolver_em = P.proj, reaper.GetPlayPositionEx(P.proj), nil
     return
   end
-  if tocava == P.proj then devolver_em = agora + 0.15 end
+  if tocava == P.proj then devolver_em = agora + 0.05 end
   tocava = nil
   if not devolver_em or agora < devolver_em then return end
   devolver_em = nil
   local trocas, trechos, vistos = P.trocas(), E.trechos(), {}
+  if E.ao_parar then E.ao_parar(trocas, onde, estado & 2 == 2) end   -- volume.lua
   for _, t in ipairs(trechos) do
     if E.serve(t.chave) and not vistos[t.cc] then
       vistos[t.cc] = true

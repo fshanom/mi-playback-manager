@@ -74,7 +74,8 @@ local function normalizar(d)
     if n and type(p.id) == 'string' and p.id ~= '' and not vistos[p.id] then
       vistos[p.id] = true
       limpos[#limpos + 1] = { id = p.id, nome = tostring(p.nome or ''), patch = P.nome_patch(n),
-        mod = type(p.mod) == 'string' and p.mod:match('^[01]+$') or nil }   -- módulos ligados nele (gp200.lua)
+        mod = type(p.mod) == 'string' and p.mod:match('^[01]+$') or nil,   -- módulos ligados nele (gp200.lua)
+        vol = tonumber(p.vol) and U.clamp(math.floor(tonumber(p.vol)), -1, 100) or nil }
     end
   end
   d.presets = limpos
@@ -587,7 +588,7 @@ end
 function P.editar(preset, nome, patch)
   com_undo('muda o patch', function()
     patch = P.nome_patch(P.numero(patch))
-    if patch ~= preset.patch then preset.mod = nil end
+    if patch ~= preset.patch then preset.mod, preset.vol = nil, nil end
     preset.nome, preset.patch = nome, patch
     P.salvar()
     P.acertar_trocas()
@@ -627,15 +628,15 @@ function P.comparar(lidos, de, ate)
   return novos, outros
 end
 
--- Guarda o que cada patch da lista traz ligado. Devolve de quantos se soube.
+-- Guarda o que cada patch da lista traz: módulos ligados e volume. Devolve de quantos se soube.
 function P.guardar_modulos(lidos)
   local mod, n, mudou = {}, 0, false
-  for _, l in ipairs(lidos) do mod[P.nome_patch(l.n)] = l.mod end
+  for _, l in ipairs(lidos) do mod[P.nome_patch(l.n)] = l end
   for _, p in ipairs(P.dados.presets) do
     local m = mod[p.patch]
-    if m then
+    if m and m.mod then
       n = n + 1
-      if p.mod ~= m then p.mod, mudou = m, true end
+      if p.mod ~= m.mod or p.vol ~= m.vol then p.mod, p.vol, mudou = m.mod, m.vol, true end
     end
   end
   if mudou then P.salvar(); P.acertar_trocas() end
@@ -647,7 +648,7 @@ function P.importar(novos, outros)
   com_undo('importa os patches da GP-200', function()
     for _, o in ipairs(outros or {}) do o.preset.nome = o.nome end
     local lista = P.dados.presets
-    for _, l in ipairs(novos) do lista[#lista + 1] = { id = U.uid(), nome = l.nome, patch = P.nome_patch(l.n), mod = l.mod } end
+    for _, l in ipairs(novos) do lista[#lista + 1] = { id = U.uid(), nome = l.nome, patch = P.nome_patch(l.n), mod = l.mod, vol = l.vol } end
     local ordem = {}
     for i, p in ipairs(lista) do ordem[p] = i end
     table.sort(lista, function(a, b)

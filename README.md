@@ -126,6 +126,10 @@ o dongle, mesmo com as janelas fechadas.
   não traz) e o 2º devolve; sem o 2º, vai até o fim da música ou até o próximo trecho dele. Clicar duas vezes no
   mesmo lugar tira. O que cada patch traz ligado vem do *ESCANEAR PEDALBOARD*: mudou o patch na pedaleira,
   escaneie de novo. Ficam na faixa PEDALBOARD CTL. O CTL não entra: a GP-200 o inverte a cada mensagem.
+- **Volume:** tocando, arraste e o movimento fica gravado. Parado, a mudança entra no cursor, na hora ou deslizando
+  em 1, 2 ou 4 compassos. Vale até a próxima mudança ou a próxima troca de patch; *DO PATCH* volta ao volume salvo.
+  Usa o knob 3 da GP-200, que precisa estar no volume do patch. Ao parar, o REAPER zera esse knob e o programa
+  devolve o volume: deixe o Playback Manager ou a MI Pedalboard aberta no show.
 - **Os patches da música:** até 8. A janela sugere os que ela já usa e os que têm o nome dela; *+ Patch* põe
   outro e o botão direito muda ou tira.
 - **Mexer:** arraste, copie, corte ou apague os itens no REAPER, como qualquer outro. Com a janela
