@@ -15,7 +15,7 @@ local SEP = DIR:find('\\') and '\\' or '/'
 
 -- 1. ações ------------------------------------------------------------------------
 
-local scripts = { DIR .. 'MI Playback Manager.lua' }
+local scripts = { DIR .. 'MI Playback Manager.lua', DIR .. 'MI Pedaleira.lua' }
 local i = 0
 while true do
   local f = reaper.EnumerateFiles(DIR .. 'acoes' .. SEP, i)
@@ -108,7 +108,7 @@ end
 -- 4. resumo -------------------------------------------------------------------------------
 
 local msg = {}
-msg[#msg + 1] = ('%d ações registradas na lista de ações (procure por "MI Playback").'):format(registradas)
+msg[#msg + 1] = ('%d ações registradas na lista de ações (procure por "MI Playback" e "MI Pedaleira").'):format(registradas)
 if #falharam > 0 then msg[#msg + 1] = 'Não registrou: ' .. table.concat(falharam, ', ') end
 msg[#msg + 1] = ''
 msg[#msg + 1] = table.concat(linhas_config, '\n')

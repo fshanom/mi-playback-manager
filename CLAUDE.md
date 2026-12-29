@@ -71,6 +71,18 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 - Toda edição do setlist precisa passar por `D.marcar()` (sobe `D.revisao`), senão não é mandada.
 - Na tabela, campo vazio é `json.nulo` (nil some do JSON).
 
+## Pedaleira (lib/pedaleira.lua, lib/ui_pedaleira.lua, MI Pedaleira.lua)
+- Itens MIDI com `P_EXT:MI_PATCH` = id do preset; dados em `ProjExtState('MI_PLAYBACK', 'pedaleira')`
+  e cópia em `ExtState` persistente (semente dos próximos projetos).
+- GP-200: CC0 = 0 é 01-A a 32-D, 1 é 33-A a 64-D (o contrário do manual), depois o PC.
+- `acertar_trocas()` tem que ser idempotente (roda a cada mudança do projeto) e não cria undo, senão
+  o ⌘Z trava nela.
+- `I_MIDIHWOUT` = dispositivo << 5, só até o 31. A saída ligada só se sabe pelo `midiouts` do reaper.ini.
+- Medido no REAPER 7.66: o chase manda a última troca antes do ponto, mesmo de outra região, e no mesmo
+  instante a que começa ali (a certa chega por último). Loop e parada no fim não vazam a vizinha.
+  CC com valor diferente de 0 volta a 0 ao parar (por isso o BPM é opcional).
+- Testar sem encostar no REAPER aberto: `REAPER -newinst -cfgfile <pasta>/reaper.ini <script.lua>`.
+
 ## Instaladores e Windows
 - Mac/Windows mexem no `reaper.ini` só com o REAPER fechado (ele regrava ao fechar), só na
   seção `[reaper]` (o nome pode vir em minúsculas!), só em `stopendofloop`, `smoothseek`

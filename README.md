@@ -105,6 +105,28 @@ o pedal; a `GO, pausa e continua` faz o mesmo que o espaço. No *Actions*, selec
 aprender a nota MIDI. Funcionam com o REAPER em qualquer janela.
 Se a janela estiver fechada, só o **Parar** funciona (por segurança ele sempre para).
 
+## Pedaleira (janela MI Pedaleira)
+
+Troca os patches da Valeton GP-200 junto com a música. Cada troca é um item MIDI na faixa
+**PEDALEIRA**, e quem manda é o próprio REAPER: funciona em qualquer computador com o projeto e
+o dongle, mesmo com as janelas fechadas.
+
+- **Abrir:** botão **PEDALEIRA** no MI Playback, ou `MI Pedaleira` na lista de ações.
+- **Marcar:** ponha o cursor onde o patch muda e clique no preset. Clicar em cima de uma troca
+  que já existe muda o patch dela. A faixa é criada na primeira troca.
+- **Mexer:** arraste, copie, corte ou apague os itens no REAPER, como qualquer outro. Com a janela
+  aberta, cada item se estica sozinho até a próxima troca ou até o fim da música.
+- **Presets:** *+ Novo*, ou botão direito para editar e excluir. Mudar o patch de um preset muda
+  todas as trocas dele. A lista vai dentro do projeto.
+- **Testar** manda o patch na hora, sem marcar nada.
+- **Outro computador:** ligue a saída do dongle em *Preferences → MIDI Devices* (*Enable output*). O
+  projeto guarda a saída por número, que muda de um computador para outro; com o MI Playback ou a
+  MI Pedaleira aberta, a faixa é apontada para a saída certa pelo nome.
+- **Comece cada música com uma troca.** Sem ela, o REAPER repete a última troca que vier antes na
+  linha do tempo, mesmo de outra música.
+- Num loop que passa pelo começo de uma troca, o patch é mandado de novo a cada volta.
+- **BPM** (no botão da saída) vem desligado: ao parar, o REAPER manda BPM 0 para a pedaleira.
+
 ## Como a transição é garantida
 
 Quem para, repete e emenda é o **próprio REAPER**, com precisão de amostra; o script só deixa

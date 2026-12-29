@@ -182,6 +182,13 @@ local function menu_setlist(sl)
   end
 end
 
+-- Registra a janela na lista de ações (na primeira vez) e abre.
+local function abrir_pedaleira()
+  local raiz = debug.getinfo(1, 'S').source:match('^@(.*[/\\])lib[/\\]')
+  local id = raiz and reaper.AddRemoveReaScript(true, 0, raiz .. 'MI Pedaleira.lua', true) or 0
+  if id ~= 0 then reaper.Main_OnCommand(id, 0) end
+end
+
 local function barra_topo(sl)
   ImGui.AlignTextToFramePadding(ctx)
   rotulo('MI PLAYBACK')
@@ -204,12 +211,16 @@ local function barra_topo(sl)
 
   -- alternância de tela, à direita
   ImGui.PushFont(ctx, F.botao)
+  local wp = ImGui.CalcTextSize(ctx, 'PEDALEIRA') + 28
   local w0 = ImGui.CalcTextSize(ctx, 'MIDI') + 28
   local w1 = ImGui.CalcTextSize(ctx, 'MONTAR') + 28
   local w2 = ImGui.CalcTextSize(ctx, 'SHOW') + 28
   ImGui.PopFont(ctx)
   local disp = ImGui.GetContentRegionAvail(ctx)
-  ImGui.SameLine(ctx, ImGui.GetCursorPosX(ctx) + disp - w0 - w1 - w2 - 28)
+  ImGui.SameLine(ctx, ImGui.GetCursorPosX(ctx) + disp - wp - w0 - w1 - w2 - 36)
+  if botao('PEDALEIRA', wp, 0) then abrir_pedaleira() end
+  dica('Abre ou fecha a janela que marca as trocas de patch na linha do tempo.')
+  ImGui.SameLine(ctx)
   if botao('MIDI', w0, 0, UI.mapear_midi) then
     UI.mapear_midi = not UI.mapear_midi
     MIDI.cancelar()
@@ -933,7 +944,7 @@ function UI.desenhar(sl, aviso_dados)
   T.aplicar(ImGui, ctx)
   ImGui.PushFont(ctx, F.corpo)
   ImGui.SetNextWindowSize(ctx, 980, 760, ImGui.Cond_FirstUseEver)
-  ImGui.SetNextWindowSizeConstraints(ctx, 640, 480, 10000, 10000)
+  ImGui.SetNextWindowSizeConstraints(ctx, 760, 480, 10000, 10000)
   local visivel, aberto = ImGui.Begin(ctx, 'MI Playback Manager', true, ImGui.WindowFlags_NoCollapse)
   if visivel then
     teclado()

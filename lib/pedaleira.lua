@@ -1,0 +1,413 @@
+-- Trocas de patch da pedaleira (Valeton GP-200) dentro do projeto do REAPER.
+--
+-- Cada troca é um item MIDI na faixa PEDALEIRA, com o nome do patch. Quem manda o MIDI é o
+-- próprio REAPER, então o show troca de patch em qualquer computador, mesmo com os scripts
+-- fechados. Este módulo só monta os itens e escolhe a saída da faixa.
+--
+-- Medido no REAPER 7.66: ao dar play ou pular, ele manda a última troca ANTES dali na linha do
+-- tempo (chase), mesmo que seja de outra música, e em seguida a que começa ali. No loop e na
+-- parada no fim da região, a troca da região vizinha não vaza.
+--
+-- A lista de patches vai no projeto (ProjExtState) e fica uma cópia no computador, para
+-- começar a do próximo projeto. A saída é guardada pelo NOME: o .RPP guarda o número do
+-- dispositivo, que muda de um computador para outro.
+
+local json = require 'json'
+local U = require 'util'
+local Rg = require 'regioes'
+local Mapa = require 'mapa'
+
+local P = {}
+
+P.FAIXA = 'PEDALEIRA'
+P.dados = nil            -- { saida, canal, bpm, presets = { { id, nome, patch } } }
+P.proj = nil
+P.aviso = nil            -- texto do problema da saída (nil = pronta)
+
+local SECAO, CHAVE = 'MI_PLAYBACK', 'pedaleira'
+local MARCA_FAIXA, MARCA_ITEM = 'P_EXT:MI_PEDALEIRA', 'P_EXT:MI_PATCH'
+local ESPERA_BPM = 0.05  -- s depois do patch: a GP-200 carrega o patch antes de aceitar o BPM
+local COLADO = 0.005     -- s: troca a essa distância do cursor é a mesma troca
+local MAX_SAIDA = 31     -- o REAPER só deixa uma faixa mandar para os dispositivos 0 a 31
+
+-- GP-200 -------------------------------------------------------------------------
+
+-- "01-A" -> 0, "64-D" -> 255; aceita "1a" e "01 A". nil se não for um patch.
+function P.numero(txt)
+  local g, l = tostring(txt or ''):upper():match('^%s*(%d%d?)%s*%-?%s*([ABCD])%s*$')
+  g = tonumber(g)
+  if not g or g < 1 or g > 64 then return nil end
+  return (g - 1) * 4 + (l:byte() - 65)
+end
+
+function P.nome_patch(n) return ('%02d-%s'):format(n // 4 + 1, string.char(65 + n % 4)) end
+
+-- Banco (CC 0): 0 = 01-A a 32-D, 1 = 33-A a 64-D. O manual diz o contrário; conferido na
+-- GP-200 em 2026-12-25.
+function P.msgs_patch(n, canal)
+  local c = canal - 1
+  return { string.char(0xB0 | c, 0, n >> 7), string.char(0xC0 | c, n & 127) }
+end
+
+function P.msgs_bpm(bpm, canal)
+  local n = math.floor(bpm + 0.5)
+  if n < 40 or n > 250 then return {} end
+  local c = canal - 1
+  return { string.char(0xB0 | c, 73, n >> 7), string.char(0xB0 | c, 74, n & 127) }
+end
+
+-- dados --------------------------------------------------------------------------
+
+local function normalizar(d)
+  if type(d) ~= 'table' then d = {} end
+  d.versao = 1
+  if type(d.saida) ~= 'string' or d.saida == '' then d.saida = 'SINCO' end
+  d.bpm = d.bpm == true
+  d.canal = U.clamp(math.floor(tonumber(d.canal) or 1), 1, 16)
+  local limpos, vistos = {}, {}
+  for _, p in ipairs(type(d.presets) == 'table' and d.presets or {}) do
+    local n = type(p) == 'table' and P.numero(p.patch)
+    if n and type(p.id) == 'string' and p.id ~= '' and not vistos[p.id] then
+      vistos[p.id] = true
+      limpos[#limpos + 1] = { id = p.id, nome = tostring(p.nome or ''), patch = P.nome_patch(n) }
+    end
+  end
+  d.presets = limpos
+  return d
+end
+
+local function ler(txt)
+  if not txt or txt == '' then return nil end
+  local ok, d = pcall(json.decode, txt)
+  return ok and type(d) == 'table' and d or nil
+end
+
+-- Lê a lista do projeto. Sem lista no projeto, começa com a última usada neste computador.
+function P.carregar(proj)
+  P.proj = proj
+  local ok, txt = reaper.GetProjExtState(proj, SECAO, CHAVE)
+  local d = ok == 1 and ler(txt) or nil
+  P.no_projeto = d ~= nil
+  P.dados = normalizar(d or ler(reaper.GetExtState(SECAO, CHAVE)))
+  if d and #P.dados.presets > 0 then P.guardar_copia() end
+end
+
+function P.guardar_copia()
+  local txt = json.encode(P.dados)
+  if reaper.GetExtState(SECAO, CHAVE) ~= txt then reaper.SetExtState(SECAO, CHAVE, txt, true) end
+end
+
+function P.salvar()
+  P.dados = normalizar(P.dados)
+  reaper.SetProjExtState(P.proj, SECAO, CHAVE, json.encode(P.dados))
+  reaper.MarkProjectDirty(P.proj)
+  P.no_projeto = true
+  P.guardar_copia()
+end
+
+function P.preset(id)
+  for i, p in ipairs(P.dados.presets) do if p.id == id then return p, i end end
+end
+
+function P.rotulo(p) return (p.nome ~= '' and p.nome or 'Sem nome') .. ' · ' .. p.patch end
+
+-- saída --------------------------------------------------------------------------
+
+function P.saidas()
+  local lista = {}
+  for i = 0, reaper.GetNumMIDIOutputs() - 1 do
+    local ok, nome = reaper.GetMIDIOutputName(i, '')
+    if ok and nome ~= '' then lista[#lista + 1] = { num = i, nome = nome } end
+  end
+  return lista
+end
+
+-- A saída guardada, achada pelo nome. O nome inteiro vem antes do pedaço ("SINCO" dentro de
+-- "Jieli Technology - SINCO"), e um número que serve para a faixa vem antes de um que não serve.
+function P.achar_saida()
+  local quer = P.dados.saida:lower()
+  local melhor, nota_melhor
+  for _, s in ipairs(P.saidas()) do
+    local n = s.nome:lower()
+    local nota = n == quer and 2 or n:find(quer, 1, true) and 1 or 0
+    if nota > 0 then
+      if s.num <= MAX_SAIDA then nota = nota + 10 end
+      if not melhor or nota > nota_melhor then melhor, nota_melhor = s, nota end
+    end
+  end
+  return melhor
+end
+
+-- A saída está ligada em Preferences > MIDI Devices? nil = não deu para saber.
+-- O REAPER não conta isso pela API: está no reaper.ini, um bit por dispositivo.
+local SUFIXO = { [0] = '', '_h', '_x', '_x_h' }
+function P.saida_ligada(num)
+  local suf = SUFIXO[num // 32]
+  local f = suf and io.open(reaper.get_ini_file(), 'r')
+  if not f then return nil end
+  local txt = f:read('a')
+  f:close()
+  local v = tonumber(txt:match('\nmidiouts' .. suf .. '=(%-?%d+)'))
+  if not v then return nil end
+  return (v >> (num % 32)) & 1 == 1
+end
+
+-- Com esta opção desligada, dar play no meio da música não manda o patch que vale ali.
+local CHASE = 41992      -- Options: Chase MIDI note-on/CC/PC/pitch in project playback
+function P.ver_chase() P.sem_chase = reaper.GetToggleCommandState(CHASE) == 0 end
+function P.ligar_chase()
+  if reaper.GetToggleCommandState(CHASE) == 0 then reaper.Main_OnCommand(CHASE, 0) end
+  P.ver_chase()
+end
+
+function P.faixa(proj)
+  proj = proj or P.proj
+  local por_nome
+  for i = 0, reaper.CountTracks(proj) - 1 do
+    local tr = reaper.GetTrack(proj, i)
+    local _, marca = reaper.GetSetMediaTrackInfo_String(tr, MARCA_FAIXA, '', false)
+    if marca == '1' then return tr end
+    local _, nome = reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', '', false)
+    if nome == P.FAIXA then por_nome = por_nome or tr end
+  end
+  return por_nome
+end
+
+-- Aponta a faixa para a saída certa deste computador. Devolve true se mexeu.
+-- Sem o dongle, deixa como está: não troca por outra saída.
+function P.acertar_saida()
+  local tr = P.faixa()
+  local s = P.achar_saida()
+  P.saida = s
+  if not s then
+    P.aviso = ('A saída "%s" não está ligada neste computador.'):format(P.dados.saida)
+    return false
+  end
+  if s.num > MAX_SAIDA then
+    P.aviso = ('"%s" é o dispositivo %d, e uma faixa do REAPER só alcança até o %d.'):format(s.nome, s.num, MAX_SAIDA)
+    return false
+  end
+  if P.saida_ligada(s.num) == false then
+    P.aviso = ('"%s" está desligada em Preferences > MIDI Devices: ligue com Enable output.'):format(s.nome)
+  elseif tr and reaper.GetMediaTrackInfo_Value(tr, 'B_MUTE') == 1 then
+    P.aviso = 'A faixa PEDALEIRA está muda: nada vai para a pedaleira.'
+  else
+    P.aviso = nil
+  end
+  if not tr then return false end
+  local valor = s.num << 5   -- canal 0 = manda como está no item
+  if reaper.GetMediaTrackInfo_Value(tr, 'I_MIDIHWOUT') == valor then return false end
+  reaper.SetMediaTrackInfo_Value(tr, 'I_MIDIHWOUT', valor)
+  return true
+end
+
+local function criar_faixa()
+  local tr = P.faixa()
+  if tr then return tr end
+  local i = reaper.CountTracks(P.proj)
+  if reaper.InsertTrackInProject then reaper.InsertTrackInProject(P.proj, i, 0)
+  else reaper.InsertTrackAtIndex(i, false) end
+  tr = reaper.GetTrack(P.proj, i)
+  reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', P.FAIXA, true)
+  reaper.GetSetMediaTrackInfo_String(tr, MARCA_FAIXA, '1', true)
+  reaper.SetMediaTrackInfo_Value(tr, 'B_MAINSEND', 0)
+  P.acertar_saida()
+  return tr
+end
+
+-- Manda direto para a pedaleira, sem passar pela faixa (botão de testar).
+function P.testar(p)
+  local s = P.achar_saida()
+  if not s then return false end
+  for _, m in ipairs(P.msgs_patch(P.numero(p.patch), P.dados.canal)) do
+    if reaper.APIExists('SendMIDIMessageToHardware') then
+      reaper.SendMIDIMessageToHardware(s.num, m)
+    else
+      reaper.StuffMIDIMessage(16 + s.num, m:byte(1), m:byte(2), m:byte(3) or 0)
+    end
+  end
+  return true
+end
+
+-- trocas ------------------------------------------------------------------------------
+
+-- As trocas do projeto, na ordem: { item, id, pos, fim, preset }.
+function P.trocas()
+  local lista = {}
+  local tr = P.faixa()
+  if not tr then return lista end
+  for i = 0, reaper.CountTrackMediaItems(tr) - 1 do
+    local it = reaper.GetTrackMediaItem(tr, i)
+    local _, id = reaper.GetSetMediaItemInfo_String(it, MARCA_ITEM, '', false)
+    if id ~= '' then
+      local pos = reaper.GetMediaItemInfo_Value(it, 'D_POSITION')
+      lista[#lista + 1] = {
+        item = it, id = id, pos = pos, fim = pos + reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'),
+        mudo = reaper.GetMediaItemInfo_Value(it, 'B_MUTE') == 1, preset = P.preset(id),
+      }
+    end
+  end
+  table.sort(lista, function(a, b) return a.pos < b.pos end)
+  return lista
+end
+
+-- A região (música) onde uma troca vale. Colada no começo, já é da música que começa ali.
+function P.musica_em(pos) return Rg.na_posicao(pos + COLADO) end
+
+-- A troca que vale numa posição: a última antes dela, na mesma música.
+function P.valendo(trocas, pos)
+  local r = P.musica_em(pos)
+  local achou
+  for _, t in ipairs(trocas) do
+    if t.pos > pos + COLADO then break end
+    if not t.mudo and P.musica_em(t.pos) == r then achou = t end
+  end
+  return achou
+end
+
+-- O que o item tem que mandar: { { seg, msg } }, em ordem.
+local function eventos(t, ini, fim)
+  local ev = {}
+  local function por(seg, msgs) for _, m in ipairs(msgs) do ev[#ev + 1] = { seg, m } end end
+  por(ini, P.msgs_patch(P.numero(t.preset.patch), P.dados.canal))
+  -- Medido no REAPER 7.66: ao parar e no fim do item ele devolve a zero os CCs que mandou, e
+  -- a pedaleira receberia "BPM 0". Por isso o BPM só vai se a pessoa ligar.
+  if not P.dados.bpm then return ev end
+  local ultimo
+  for _, pt in ipairs(Mapa.tempo(P.proj, { ini = ini, fim = fim })) do
+    local bpm = math.floor(pt[3] + 0.5)
+    local seg = math.max(pt[2], ini + ESPERA_BPM)
+    if bpm ~= ultimo and seg < fim then
+      por(seg, P.msgs_bpm(bpm, P.dados.canal))
+      ultimo = bpm
+    end
+  end
+  return ev
+end
+
+local function empacotar(take, ev, fim)
+  local partes, ant = {}, 0
+  local function por(ppq, msg)
+    partes[#partes + 1] = string.pack('i4Bs4', ppq - ant, 0, msg)
+    ant = ppq
+  end
+  local function ppq(seg) return math.max(ant, math.floor(reaper.MIDI_GetPPQPosFromProjTime(take, seg) + 0.5)) end
+  for _, e in ipairs(ev) do por(ppq(e[1]), e[2]) end
+  por(ppq(fim), '\xB0\x7B\x00')   -- fim do item (o REAPER usa essa mensagem e não a manda)
+  return table.concat(partes)
+end
+
+-- Deixa um item igual ao que a troca pede. Devolve true se mexeu.
+local function acertar(t, fim)
+  local it, mexeu = t.item, false
+  local take = reaper.GetActiveTake(it)
+  if not take or not reaper.TakeIsMIDI(take) then return false end
+  if reaper.GetMediaItemInfo_Value(it, 'B_LOOPSRC') ~= 0 then
+    reaper.SetMediaItemInfo_Value(it, 'B_LOOPSRC', 0); mexeu = true
+  end
+  -- item aparado pela frente ou cortado: a troca tem que ficar no começo dele
+  if math.abs(reaper.GetMediaItemTakeInfo_Value(take, 'D_STARTOFFS')) > 1e-9 then
+    reaper.SetMediaItemTakeInfo_Value(take, 'D_STARTOFFS', 0); mexeu = true
+  end
+  if math.abs(t.fim - fim) > 0.0005 then
+    reaper.SetMediaItemInfo_Value(it, 'D_LENGTH', fim - t.pos); mexeu = true
+    t.fim = fim
+  end
+  local nome = P.rotulo(t.preset)
+  local _, atual = reaper.GetSetMediaItemTakeInfo_String(take, 'P_NAME', '', false)
+  if atual ~= nome then reaper.GetSetMediaItemTakeInfo_String(take, 'P_NAME', nome, true); mexeu = true end
+  local buf = empacotar(take, eventos(t, t.pos, fim), fim)
+  local ok, tem = reaper.MIDI_GetAllEvts(take, '')
+  if not ok or tem ~= buf then
+    reaper.MIDI_SetAllEvts(take, buf)
+    mexeu = true
+  end
+  if mexeu then reaper.UpdateItemInProject(it) end
+  return mexeu
+end
+
+-- Cada troca vai até a próxima, ou até o fim da música. Também conserta o que foi mexido na
+-- mão (arrastar, colar, cortar, aparar) e refaz o MIDI se o patch ou o andamento mudou.
+-- Não cria ponto de undo: assim o ⌘Z continua desfazendo o que a pessoa fez.
+function P.acertar_trocas()
+  local lista = P.trocas()
+  local n = 0
+  for i, t in ipairs(lista) do
+    local prox = lista[i + 1]
+    while prox and prox.pos - t.pos < COLADO do i = i + 1; prox = lista[i + 1] end
+    local r = P.musica_em(t.pos)
+    local fim = r and r.fim or (prox and prox.pos) or t.fim
+    if prox and prox.pos < fim then fim = prox.pos end
+    if fim - t.pos < 0.01 then fim = t.fim end
+    if t.preset and acertar(t, fim) then n = n + 1 end
+  end
+  if n > 0 then reaper.UpdateArrange() end
+  return n
+end
+
+local function com_undo(nome, f)
+  reaper.Undo_BeginBlock2(P.proj)
+  reaper.PreventUIRefresh(1)
+  local ok, err = xpcall(f, debug.traceback)
+  reaper.PreventUIRefresh(-1)
+  reaper.Undo_EndBlock2(P.proj, 'Pedaleira: ' .. nome, -1)
+  reaper.UpdateArrange()
+  if not ok then error(err, 0) end
+end
+
+-- Põe a troca em pos. Se já há uma ali, só muda o patch dela.
+function P.por(preset, pos)
+  com_undo('troca para ' .. P.rotulo(preset), function()
+    if not P.no_projeto then P.salvar() end
+    local tr = criar_faixa()
+    for _, t in ipairs(P.trocas()) do
+      if math.abs(t.pos - pos) < COLADO then
+        reaper.GetSetMediaItemInfo_String(t.item, MARCA_ITEM, preset.id, true)
+        P.acertar_trocas()
+        return
+      end
+    end
+    local it = reaper.CreateNewMIDIItemInProj(tr, pos, pos + 1, false)
+    reaper.GetSetMediaItemInfo_String(it, MARCA_ITEM, preset.id, true)
+    P.acertar_trocas()
+  end)
+end
+
+function P.tirar(t)
+  com_undo('tira a troca', function()
+    reaper.DeleteTrackMediaItem(reaper.GetMediaItemTrack(t.item), t.item)
+    P.acertar_trocas()
+  end)
+end
+
+-- Muda nome ou patch de um preset: todas as trocas dele acompanham.
+function P.editar(preset, nome, patch)
+  com_undo('muda o patch', function()
+    preset.nome, preset.patch = nome, P.nome_patch(P.numero(patch))
+    P.salvar()
+    P.acertar_trocas()
+  end)
+end
+
+function P.novo(nome, patch)
+  local p = { id = U.uid(), nome = nome, patch = P.nome_patch(P.numero(patch)) }
+  local lista = P.dados.presets
+  local i = 1
+  while lista[i] and P.numero(lista[i].patch) <= P.numero(p.patch) do i = i + 1 end
+  table.insert(lista, i, p)
+  P.salvar()
+  return P.preset(p.id)
+end
+
+function P.usos(preset, trocas)
+  local n = 0
+  for _, t in ipairs(trocas) do if t.id == preset.id then n = n + 1 end end
+  return n
+end
+
+function P.excluir(preset)
+  local _, i = P.preset(preset.id)
+  if i then table.remove(P.dados.presets, i); P.salvar() end
+end
+
+return P

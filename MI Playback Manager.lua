@@ -1,6 +1,6 @@
 -- @description MI Playback Manager: setlists e disparo do VS ao vivo (Memórias Idôneas)
 -- @author Filipe Shanom
--- @version 0.4.0
+-- @version 0.5.0
 -- @about
 --   Cada região do projeto é uma música. Monta setlists com a ordem do show, mostra a
 --   duração do set, faz loop de região e garante a transição entre as músicas
@@ -26,6 +26,7 @@ local M = require 'motor'
 local UI = require 'ui'
 local MIDI = require 'midi'
 local MiShow = require 'mishow'
+local Ped = require 'pedaleira'
 
 math.randomseed(math.floor(reaper.time_precise() * 1000) % 2147483647)
 
@@ -91,7 +92,7 @@ end
 
 -- laço principal -----------------------------------------------------------------
 
-local ultimo_batimento, ultima_checagem = 0, 0
+local ultimo_batimento, ultima_checagem, ultima_pedaleira = 0, 0, 0
 local erros = {}
 
 local function registrar_erro(onde, err)
@@ -100,6 +101,14 @@ local function registrar_erro(onde, err)
     erros[msg] = true
     reaper.ShowConsoleMsg(('[MI Playback Manager] erro em %s:\n%s\n\n'):format(onde, msg))
   end
+end
+
+-- Faixa PEDALEIRA: aponta para a saída certa deste computador (o .RPP guarda só o número).
+local function quadro_pedaleira()
+  Ped.carregar(proj_atual)
+  if not Ped.faixa() then Ped.aviso = nil return end
+  Ped.acertar_saida()
+  Ped.ver_chase()
 end
 
 local function quadro_motor()
@@ -117,6 +126,11 @@ local function quadro_motor()
   D.salvar_se_preciso()
 
   local agora = reaper.time_precise()
+  if agora - ultima_pedaleira > 2 then
+    ultima_pedaleira = agora
+    local ok2, err2 = xpcall(quadro_pedaleira, debug.traceback)
+    if not ok2 then registrar_erro('pedaleira', err2) end
+  end
   if agora - ultimo_batimento > 0.25 then
     reaper.SetExtState('MI_PLAYBACK', 'vivo', tostring(agora), false)
     ultimo_batimento = agora
@@ -124,6 +138,7 @@ local function quadro_motor()
   if agora - ultima_checagem > 0.5 then
     local avisos = M.checar()
     for _, a in ipairs(MiShow.checar()) do avisos[#avisos + 1] = a end
+    if Ped.aviso then avisos[#avisos + 1] = { texto = 'Pedaleira: ' .. Ped.aviso } end
     UI.checagem = avisos
     ultima_checagem = agora
   end
