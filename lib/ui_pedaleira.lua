@@ -369,7 +369,15 @@ end
 
 -- efeitos: módulos ------------------------------------------------------------------------
 
-local LETRAS = { 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I' }
+-- Todos os blocos que a GP-200 liga e desliga por MIDI, na ordem do sinal. O volume não tem esse comando.
+local BLOCOS = {
+  { 'PRE', 'Comp/boost', 'Q' }, { 'WAH', 'Pedal wah', 'W' }, { 'DST', 'Distorção', 'E' },
+  { 'AMP', 'Amplificador', 'R' }, { 'NR', 'Corta ruído', 'T' }, { 'CAB', 'Caixa', 'Y' },
+  { 'EQ', 'Equalizador', 'U' }, { 'MOD', 'Modulação', 'I' }, { 'DLY', 'Delay', 'O' }, { 'RVB', 'Reverb', 'P' },
+}
+for _, b in ipairs(BLOCOS) do
+  for _, c in ipairs(CMD.modulos) do if c[1] == b[1] then b.chave = c[2] .. ':1' end end
+end
 
 -- Onde a música está: tocando, o que se ouve; parada, o cursor. Pausada, o ponto da pausa, até o cursor
 -- ser levado para outro lugar.
@@ -385,9 +393,9 @@ local function posicao()
 end
 
 -- O 1º clique põe a entrada do efeito, o 2º a saída: na hora, tocando, ou no cursor, com a música parada.
-local function apertar_efeito(chave, r, pads, efeitos)
+local function apertar_efeito(chave, r, pads)
   local pos = posicao()
-  E.guardar(r, pads, efeitos)
+  P.fixar_pads(r, pads)
   local trocas = P.trocas()
   local estava = E.ligado(trocas, E.trechos(), chave, pos)
   local comecou, sumiu = E.apertar(chave, r, pos)
@@ -398,7 +406,7 @@ local function apertar_efeito(chave, r, pads, efeitos)
   avisar(('%s %s em %s.'):format(E.nome(chave), estava and 'desliga' or 'liga', compasso(pos, r)))
 end
 
-local function desenhar_efeitos(efeitos, trechos, r, pads, onde, trocas)
+local function desenhar_efeitos(trechos, r, pads, onde, trocas)
   rotulo('EFEITOS')
   local falta = false      -- patch da música que ninguém leu: não se sabe o que ele traz ligado
   for _, p in ipairs(pads) do falta = falta or not p.mod end
@@ -410,42 +418,32 @@ local function desenhar_efeitos(efeitos, trechos, r, pads, onde, trocas)
     ImGui.Spacing(ctx)
   end
   local larg = ImGui.GetContentRegionAvail(ctx)
-  local w = (larg - 24) / 4
-  for i = 1, math.min(#efeitos + 1, E.MAX) do
-    local chave = efeitos[i]
-    if (i - 1) % 4 > 0 then ImGui.SameLine(ctx, 0, 8) end
-    ImGui.PushID(ctx, 'ef' .. i)
-    if chave then
-      local aceso = E.ligado(trocas, trechos, chave, onde)
-      if aceso then
-        ImGui.PushStyleColor(ctx, ImGui.Col_Button, C.diag)
-        ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, 0xF5F1E4FF)
-        ImGui.PushStyleColor(ctx, ImGui.Col_Text, C.funeral)
-      end
-      ImGui.Button(ctx, LETRAS[i] .. '  ' .. E.nome(chave), w, 46)
-      if aceso then ImGui.PopStyleColor(ctx, 3) end
-      -- no apertar, não no soltar, como os patches
-      if ImGui.IsItemClicked(ctx, ImGui.MouseButton_Left) then apertar_efeito(chave, r, pads, efeitos) end
-      dica('Claro = ligado. Cada clique troca: tocando, na hora; parado, onde está o cursor. Tecla ' .. LETRAS[i] .. '. Botão direito: tirar daqui.')
-      if ImGui.BeginPopupContextItem(ctx, 'menu') then
-        if ImGui.MenuItem(ctx, 'Tirar daqui') then table.remove(efeitos, i); E.guardar(r, pads, efeitos) end
-        ImGui.EndPopup(ctx)
-      end
-    else
-      if ImGui.Button(ctx, '+ Efeito', w, 46) then ImGui.OpenPopup(ctx, 'novo') end
-      if ImGui.BeginPopup(ctx, 'novo') then
-        local ja = table.concat(efeitos, ' ')
-        for _, c in ipairs(CMD.modulos) do
-          local novo = c[2] .. ':1'
-          if not ja:find(novo, 1, true) and ImGui.MenuItem(ctx, c[1]) then
-            efeitos[#efeitos + 1] = novo
-            E.guardar(r, pads, efeitos)
-          end
-        end
-        ImGui.EndPopup(ctx)
-      end
+  local cols = larg >= 900 and 10 or 5
+  local w, h = (larg - 8 * (cols - 1)) / cols, 62
+  local dl = ImGui.GetWindowDrawList(ctx)
+  local function texto(fonte, cor, txt, x, y, centro)
+    ImGui.PushFont(ctx, fonte)
+    local tw = ImGui.CalcTextSize(ctx, txt)
+    if not centro then ImGui.DrawList_AddText(dl, x, y, cor, txt)
+    elseif tw <= w - 6 then ImGui.DrawList_AddText(dl, x + (w - tw) / 2, y, cor, txt) end
+    ImGui.PopFont(ctx)
+  end
+  for i, b in ipairs(BLOCOS) do
+    if (i - 1) % cols > 0 then ImGui.SameLine(ctx, 0, 8) end
+    local aceso = E.ligado(trocas, trechos, b.chave, onde)
+    local x, y = ImGui.GetCursorScreenPos(ctx)
+    if aceso then
+      ImGui.PushStyleColor(ctx, ImGui.Col_Button, C.diag)
+      ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, 0xF5F1E4FF)
     end
-    ImGui.PopID(ctx)
+    ImGui.Button(ctx, '##bloco' .. b[1], w, h)
+    if aceso then ImGui.PopStyleColor(ctx, 2) end
+    -- no apertar, não no soltar, como os patches
+    if ImGui.IsItemClicked(ctx, ImGui.MouseButton_Left) then apertar_efeito(b.chave, r, pads) end
+    dica(b[2] .. '. Claro = ligado. Cada clique troca: tocando, na hora; parado, onde está o cursor. Tecla ' .. b[3] .. '.')
+    texto(F.rotulo, aceso and C.funeral or C.cinza_c, b[3], x + 6, y + 4)
+    texto(F.medio, aceso and C.funeral or C.diag, b[1], x, y + 17, true)
+    texto(F.rotulo, aceso and C.funeral or C.cinza_c, b[2], x, y + 42, true)
   end
 end
 
@@ -549,7 +547,7 @@ local function janela_escolha()
   end
 end
 
-local function teclas(lista, r, tocando, efeitos)
+local function teclas(lista, r, tocando)
   if not ImGui.IsWindowFocused(ctx, ImGui.FocusedFlags_RootAndChildWindows) then return end
   if ImGui.IsAnyItemActive(ctx) or ImGui.IsPopupOpen(ctx, '', ImGui.PopupFlags_AnyPopup) then return end
   for i, p in ipairs(lista) do
@@ -557,9 +555,9 @@ local function teclas(lista, r, tocando, efeitos)
       apertar(p, r, lista, tocando)
     end
   end
-  for i, c in ipairs(efeitos) do
-    if ImGui.IsKeyPressed(ctx, ImGui['Key_' .. LETRAS[i]], false) and ImGui.GetKeyMods(ctx) == 0 then
-      apertar_efeito(c, r, lista, efeitos)
+  for _, b in ipairs(BLOCOS) do
+    if ImGui.IsKeyPressed(ctx, ImGui['Key_' .. b[3]], false) and ImGui.GetKeyMods(ctx) == 0 then
+      apertar_efeito(b.chave, r, lista)
     end
   end
   if ImGui.IsKeyPressed(ctx, ImGui.Key_Space, false) then tocar_parar(tocando) end
@@ -682,8 +680,7 @@ function UI.desenhar()
         transporte(r, tocando)
         desenhar_pads(pads, r, agora, tocando)
         local trechos = E.trechos()
-        local efeitos = E.da_musica(r, trechos)
-        desenhar_efeitos(efeitos, trechos, r, pads, onde, trocas)
+        desenhar_efeitos(trechos, r, pads, onde, trocas)
         ImGui.Spacing(ctx)
         rotulo('O QUE ACONTECE NA MÚSICA')
         local _, resto = ImGui.GetContentRegionAvail(ctx)
@@ -691,7 +688,7 @@ function UI.desenhar()
           lista_partes(trocas, r, pads, onde, tocando, trechos)
           ImGui.EndChild(ctx)
         end
-        teclas(pads, r, tocando, efeitos)
+        teclas(pads, r, tocando)
       else
         ImGui.TextColored(ctx, C.cinza_c, 'Escolha a música acima para ver as partes dela.')
       end

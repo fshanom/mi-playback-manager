@@ -83,12 +83,7 @@ local function normalizar(d)
     if type(m) == 'table' and type(m.ids) == 'table' then
       local ids = {}
       for _, id in ipairs(m.ids) do if vistos[id] and #ids < P.MAX_PADS then ids[#ids + 1] = id end end
-      local ef
-      if type(m.efeitos) == 'table' then
-        ef = {}
-        for _, c in ipairs(m.efeitos) do if type(c) == 'string' and c:match('^%d+:[01]$') then ef[#ef + 1] = c end end
-      end
-      pads[#pads + 1] = { regiao = m.regiao, nome = tostring(m.nome or ''), ids = ids, efeitos = ef }
+      pads[#pads + 1] = { regiao = m.regiao, nome = tostring(m.nome or ''), ids = ids }
     end
   end
   d.pads = pads

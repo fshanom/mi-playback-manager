@@ -121,7 +121,7 @@ o dongle, mesmo com as janelas fechadas.
 - **Por parte:** escolha o patch ao lado de cada marker. Sem escolha, continua o patch anterior.
 - **No play:** dê play (espaço) e clique num patch, ou use as teclas 1 a 8. A troca entra naquele ponto exato,
   sem encaixar no compasso e sem mexer nas outras. Parado, o clique só testa. *Desfazer* tira a última.
-- **Efeitos (módulos):** botão claro = ligado. Cada clique troca (teclas Q a I) e fica gravado: tocando, na hora;
+- **Efeitos (módulos):** os 10 blocos da GP-200. Botão claro = ligado. Cada clique troca (teclas Q a P) e fica gravado: tocando, na hora;
   parado, onde está o cursor. O 1º clique faz o contrário do patch (desliga o que ele traz ligado, liga o que
   não traz) e o 2º devolve; sem o 2º, vai até o fim da música ou até o próximo trecho dele. Clicar duas vezes no
   mesmo lugar tira. O que cada patch traz ligado vem do *ESCANEAR PEDALBOARD*: mudou o patch na pedaleira,

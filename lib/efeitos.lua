@@ -26,7 +26,6 @@ local MARCA = 'P_EXT:MI_EFEITO'
 local JUNTO = 0.02       -- s: pontas a essa distância são a mesma
 local DEPOIS = { 0, 0.1, 0.3 }   -- s: repetições depois do começo e de cada troca de patch
 local REPETE = 0.25      -- s
-E.MAX = 8
 
 local nomes = {}
 for _, c in ipairs(CMD.ctl) do nomes[c[2] .. ':1'] = c[1] .. ' (não manda)' end
@@ -206,22 +205,6 @@ function E.vigiar()
       if vale ~= nil then P.mandar_cc(t.cc, vale and 127 or 0) end
     end
   end
-end
-
--- Os efeitos à mão numa música: os escolhidos e os que ela já usa.
-function E.da_musica(r, trechos)
-  local m = P.achar_pads(r)
-  local lista, tem = {}, {}
-  local function por(c) if E.serve(c) and not tem[c] and #lista < E.MAX then tem[c] = true; lista[#lista + 1] = c end end
-  for _, c in ipairs(m and m.efeitos or { '55:1', '56:1', '54:1', '49:1' }) do por(c) end
-  for _, t in ipairs(trechos) do if P.musica_em(t.pos) == r then por(t.chave) end end
-  return lista
-end
-
-function E.guardar(r, pads, lista)
-  P.fixar_pads(r, pads)
-  P.achar_pads(r).efeitos = lista
-  P.salvar()
 end
 
 return E
