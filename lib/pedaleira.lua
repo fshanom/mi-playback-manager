@@ -162,13 +162,62 @@ function P.saida_ligada(num, chave)
 end
 
 -- O receptor sem fio só ouve um por vez: conectado neste computador por Bluetooth, ele não
--- recebe nada do dongle. No REAPER do Mac essa porta é "sincoaudio - ble device - Bluetooth";
--- outros controles por Bluetooth não têm "sinco" no nome.
+-- recebe nada do dongle. O nome dele é "MidiPortA", mas no Mac o REAPER chama de "sincoaudio -
+-- ble device - Bluetooth" tanto ele quanto o controlador de pé Chocolate (FootCtrlPlus), do mesmo
+-- fabricante, que pode ficar conectado. Quem sabe qual dos dois é, é o macOS: pergunta em segundo
+-- plano (0,15 s), só quando essas portas mudam e mais uma vez logo depois. Na dúvida, não avisa.
+local RECEPTOR = 'midiport'
+P.comando_bluetooth = '/usr/sbin/system_profiler -json SPBluetoothDataType'
+local ble = { portas = '', conectado = false }
+
+local function perguntar_ao_mac()
+  ble.arq = ble.arq or (os.getenv('TMPDIR') or '/tmp/'):gsub('/?$', '/') .. 'mi-bluetooth-' .. U.uid() .. '.json'
+  os.remove(ble.arq)
+  reaper.ExecProcess(("/bin/sh -c \"%s > '%s.parte' && mv '%s.parte' '%s' || rm -f '%s.parte'\"")
+    :format(P.comando_bluetooth, ble.arq, ble.arq, ble.arq, ble.arq), -1)
+  ble.esperando = true
+end
+
+local function ler_resposta()
+  local f = ble.esperando and io.open(ble.arq, 'r')
+  if not f then return end
+  local d = ler(f:read('a'))
+  f:close()
+  os.remove(ble.arq)
+  ble.esperando = false
+  local info = d and type(d.SPBluetoothDataType) == 'table' and d.SPBluetoothDataType[1] or {}
+  ble.conectado = false
+  for _, aparelho in ipairs(type(info.device_connected) == 'table' and info.device_connected or {}) do
+    for nome in pairs(aparelho) do
+      if tostring(nome):lower():find(RECEPTOR, 1, true) then ble.conectado = true end
+    end
+  end
+end
+
 local function receptor_no_bluetooth(saida)
-  local function eh(nome) nome = nome:lower() return nome:find('sinco', 1, true) and nome:find('bluetooth', 1, true) end
-  if not saida.nome:lower():find('sinco', 1, true) or eh(saida.nome) then return false end
-  for _, s in ipairs(P.saidas()) do if eh(s.nome) then return true end end
-  return false
+  if not saida.nome:lower():find('sinco', 1, true) or saida.nome:lower():find('bluetooth', 1, true) then return false end
+  local portas = ''
+  for _, s in ipairs(P.saidas()) do
+    local n = s.nome:lower()
+    if n:find('bluetooth', 1, true) then
+      if n:find(RECEPTOR, 1, true) then return true end   -- onde o nome do aparelho aparece
+      if n:find('sinco', 1, true) then portas = portas .. s.num .. ' ' end
+    end
+  end
+  if portas == '' or not reaper.GetOS():find('OSX') and not reaper.GetOS():find('macOS') then
+    ble.portas, ble.conectado, ble.esperando, ble.de_novo = portas, false, false, nil
+    return false
+  end
+  local agora = reaper.time_precise()
+  if portas ~= ble.portas then
+    ble.portas, ble.de_novo = portas, agora + 8
+    perguntar_ao_mac()
+  elseif ble.de_novo and agora > ble.de_novo then
+    ble.de_novo = nil
+    perguntar_ao_mac()
+  end
+  ler_resposta()
+  return ble.conectado
 end
 
 -- Com esta opção desligada, dar play no meio da música não manda o patch que vale ali.
@@ -215,7 +264,7 @@ function P.acertar_saida()
   elseif tr and reaper.GetMediaTrackInfo_Value(tr, 'B_MUTE') == 1 then
     P.aviso = 'A faixa PEDALBOARD está muda: nada vai para o pedalboard.'
   elseif receptor_no_bluetooth(s) then
-    P.aviso = 'O receptor do pedalboard está conectado por Bluetooth, e assim o dongle não chega nele. Desligue o Bluetooth do computador.'
+    P.aviso = 'O receptor do pedalboard está conectado por Bluetooth, e assim o dongle não chega nele. Desconecte o MidiPortA no Bluetooth do computador.'
   else
     P.aviso = nil
   end

@@ -129,7 +129,7 @@ o dongle, mesmo com as janelas fechadas.
 - **Testar** manda o patch na hora, sem marcar nada. Sai pela saída escolhida (o dongle),
   a mesma das trocas do show; não precisa do cabo USB.
 - **O Testar não troca?** O receptor sem fio só ouve um por vez: se o Mac estiver conectado nele por
-  Bluetooth, o dongle não chega no pedalboard. Desligue o Bluetooth do Mac. As duas janelas avisam quando
+  Bluetooth, o dongle não chega no pedalboard. Desconecte o MidiPortA no Bluetooth do Mac (o Chocolate pode ficar). As duas janelas avisam quando
   isso acontece.
 - **Outro computador:** ligue a saída do dongle em *Preferences → MIDI Devices* (*Enable output*). O
   projeto guarda a saída por número, que muda de um computador para outro; com o MI Playback ou a
