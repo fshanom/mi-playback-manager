@@ -119,7 +119,14 @@ o dongle, mesmo com as janelas fechadas.
 - **Presets:** *+ Novo*, ou botão direito para editar e excluir. Mudar o patch de um preset muda
   todas as trocas dele. A lista vai dentro do projeto. Um projeto sem lista já abre com a última
   usada no computador ou, na falta dela, com os 23 patches do show (`lib/patches_gp200.lua`).
-- **Testar** manda o patch na hora, sem marcar nada.
+- **Escanear pedaleira** lê os nomes dos patches da GP-200 e mostra a lista antes de importar. Precisa
+  do cabo USB (o dongle não serve), com a entrada e a saída *GP-200* ligadas em *Preferences → MIDI
+  Devices*, a música parada e o programa da Valeton fechado. Só lê: nada muda na pedaleira. Quem já
+  está na lista mantém o nome daqui, a não ser que você marque para trocar. O ⌘Z não desfaz a lista.
+- **Testar** manda o patch na hora, sem marcar nada. Sai pela saída escolhida (o dongle),
+  a mesma das trocas do show; não precisa do cabo USB.
+- **O Testar não troca?** O receptor sem fio só ouve um por vez: se o Mac estiver conectado nele por
+  Bluetooth, o dongle não chega na pedaleira. Desligue o Bluetooth do Mac.
 - **Outro computador:** ligue a saída do dongle em *Preferences → MIDI Devices* (*Enable output*). O
   projeto guarda a saída por número, que muda de um computador para outro; com o MI Playback ou a
   MI Pedaleira aberta, a faixa é apontada para a saída certa pelo nome.
@@ -193,6 +200,7 @@ lib/mishow.lua            conta ao MI Stage Designer o estado do show e o setlis
 lib/ui.lua                telas SHOW e MONTAR
 lib/tema.lua              cores e fontes da identidade
 lib/json.lua, util.lua    JSON mínimo; tempo, caixa alta com acento, uid
+lib/gp200.lua             leitura dos nomes dos patches da GP-200 por USB
 testes/teste_motor.lua    testes do motor contra um transporte simulado
 ```
 

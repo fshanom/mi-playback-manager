@@ -149,13 +149,13 @@ end
 -- A saída está ligada em Preferences > MIDI Devices? nil = não deu para saber.
 -- O REAPER não conta isso pela API: está no reaper.ini, um bit por dispositivo.
 local SUFIXO = { [0] = '', '_h', '_x', '_x_h' }
-function P.saida_ligada(num)
+function P.saida_ligada(num, chave)
   local suf = SUFIXO[num // 32]
   local f = suf and io.open(reaper.get_ini_file(), 'r')
   if not f then return nil end
   local txt = f:read('a')
   f:close()
-  local v = tonumber(txt:match('\nmidiouts' .. suf .. '=(%-?%d+)'))
+  local v = tonumber(txt:match('\n' .. (chave or 'midiouts') .. suf .. '=(%-?%d+)'))
   if not v then return nil end
   return (v >> (num % 32)) & 1 == 1
 end
@@ -223,7 +223,8 @@ local function criar_faixa()
   return tr
 end
 
--- Manda direto para a pedaleira, sem passar pela faixa (botão de testar).
+-- Manda direto para a pedaleira, sem passar pela faixa (botão de testar). Sai pelo mesmo
+-- lugar das trocas do show, mesmo com a GP-200 no cabo USB: o cabo é só para escanear.
 function P.testar(p)
   local s = P.achar_saida()
   if not s then return false end
@@ -405,6 +406,47 @@ function P.novo(nome, patch)
   table.insert(lista, i, p)
   P.salvar()
   return P.preset(p.id)
+end
+
+-- O que muda na lista com os patches lidos da pedaleira ({ n, nome }), do banco de até o ate.
+function P.comparar(lidos, de, ate)
+  local tem = {}
+  for _, p in ipairs(P.dados.presets) do
+    local n = P.numero(p.patch)
+    tem[n] = tem[n] or {}
+    table.insert(tem[n], p)
+  end
+  local novos, outros = {}, {}
+  for _, l in ipairs(lidos) do
+    local banco = l.n // 4 + 1
+    if banco >= de and banco <= ate then
+      if not tem[l.n] then novos[#novos + 1] = l
+      else
+        for _, p in ipairs(tem[l.n]) do
+          if p.nome ~= l.nome then outros[#outros + 1] = { n = l.n, nome = l.nome, preset = p } end
+        end
+      end
+    end
+  end
+  return novos, outros
+end
+
+-- Os que já estão na lista mantêm o id: as trocas marcadas continuam valendo.
+function P.importar(novos, outros)
+  com_undo('importa os patches da GP-200', function()
+    for _, o in ipairs(outros or {}) do o.preset.nome = o.nome end
+    local lista = P.dados.presets
+    for _, l in ipairs(novos) do lista[#lista + 1] = { id = U.uid(), nome = l.nome, patch = P.nome_patch(l.n) } end
+    local ordem = {}
+    for i, p in ipairs(lista) do ordem[p] = i end
+    table.sort(lista, function(a, b)
+      local x, y = P.numero(a.patch), P.numero(b.patch)
+      if x ~= y then return x < y end
+      return ordem[a] < ordem[b]
+    end)
+    P.salvar()
+    P.acertar_trocas()
+  end)
 end
 
 function P.usos(preset, trocas)

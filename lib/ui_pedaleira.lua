@@ -3,6 +3,7 @@
 local T = require 'tema'
 local P = require 'pedaleira'
 local Rg = require 'regioes'
+local G = require 'gp200'
 
 local UI = {}
 local ImGui, ctx, F
@@ -10,6 +11,7 @@ local C = T.cor
 
 local edicao = nil        -- { preset = nil|preset, nome, patch, abrir }
 local excluir = nil       -- preset esperando a confirmação
+local escanear = nil      -- { abrir, de, ate, nomes }
 
 function UI.iniciar(imgui, contexto, fontes) ImGui, ctx, F = imgui, contexto, fontes end
 function UI.trocar_contexto(contexto, fontes) ctx, F = contexto, fontes end
@@ -158,6 +160,82 @@ local function janela_excluir(trocas)
   end
 end
 
+local function escolher_banco(id, valor)
+  ImGui.SetNextItemWidth(ctx, 70)
+  if ImGui.BeginCombo(ctx, id, ('%02d'):format(valor)) then
+    for b = 1, 64 do
+      if ImGui.Selectable(ctx, ('%02d'):format(b), b == valor) then valor = b end
+    end
+    ImGui.EndCombo(ctx)
+  end
+  return valor
+end
+
+local function resultado()
+  local e = escanear
+  if #G.lidos == 0 then
+    ImGui.Text(ctx, 'A pedaleira respondeu, mas nenhum patch tem nome.')
+    if botao('FECHAR', 120) then return true end
+    return
+  end
+  if not e.ate then e.de, e.ate = 1, G.lidos[#G.lidos].n // 4 + 1 end
+  rotulo('IMPORTAR DO BANCO')
+  e.de = escolher_banco('##de', e.de)
+  ImGui.SameLine(ctx); ImGui.AlignTextToFramePadding(ctx); ImGui.Text(ctx, 'ao'); ImGui.SameLine(ctx)
+  e.ate = escolher_banco('##ate', e.ate)
+  local novos, outros = P.comparar(G.lidos, e.de, e.ate)
+  ImGui.Text(ctx, ('%d novo%s.'):format(#novos, #novos == 1 and '' or 's'))
+  if #outros > 0 then
+    _, e.nomes = ImGui.Checkbox(ctx, ('Trocar também o nome de %d que já est%s na lista'):format(#outros, #outros == 1 and 'á' or 'ão'), e.nomes)
+    dica('As trocas já marcadas continuam. Desligado, fica o nome que você deu aqui.')
+  end
+  if ImGui.BeginChild(ctx, 'lidos', 400, 280, ImGui.ChildFlags_Border) then
+    for _, l in ipairs(novos) do ImGui.Text(ctx, P.nome_patch(l.n) .. '    ' .. l.nome) end
+    for _, o in ipairs(outros) do
+      ImGui.TextColored(ctx, e.nomes and C.diag or C.cinza_e, P.nome_patch(o.n) .. '    ' .. o.preset.nome
+        .. (e.nomes and '  >  ' .. o.nome or '  (na pedaleira: ' .. o.nome .. ')'))
+    end
+    if #novos + #outros == 0 then ImGui.TextColored(ctx, C.cinza_e, 'A lista já está igual à pedaleira.') end
+    ImGui.EndChild(ctx)
+  end
+  ImGui.BeginDisabled(ctx, #novos == 0 and not (e.nomes and #outros > 0))
+  local fechar = botao('IMPORTAR', 120, true)
+  if fechar then P.importar(novos, e.nomes and outros) end
+  ImGui.EndDisabled(ctx)
+  ImGui.SameLine(ctx)
+  return botao('CANCELAR', 120) or fechar
+end
+
+local function janela_escanear()
+  if not escanear then return end
+  if escanear.abrir then ImGui.OpenPopup(ctx, 'Escanear pedaleira'); escanear.abrir = false end
+  G.quadro()
+  if ImGui.BeginPopupModal(ctx, 'Escanear pedaleira', nil, ImGui.WindowFlags_AlwaysAutoResize) then
+    local fechar
+    if G.estado == 'lendo' then
+      ImGui.Text(ctx, 'Lendo os nomes dos patches da GP-200...')
+      ImGui.ProgressBar(ctx, G.atual / 256, 400, 0, ('%d de 256'):format(G.atual))
+      ImGui.TextColored(ctx, C.cinza_e, 'Só leitura: nada muda na pedaleira.')
+      fechar = botao('CANCELAR', 120)
+    elseif G.estado == 'pronto' then
+      ImGui.PushStyleColor(ctx, ImGui.Col_FrameBg, 0x45484AFF)   -- a do tema some no fundo do modal
+      fechar = resultado()
+      ImGui.PopStyleColor(ctx)
+    else
+      ImGui.PushTextWrapPos(ctx, 400)
+      ImGui.Text(ctx, G.erro or '')
+      ImGui.PopTextWrapPos(ctx)
+      if botao('TENTAR DE NOVO', 160, true) then G.iniciar(P.saida_ligada) end
+      ImGui.SameLine(ctx)
+      fechar = botao('FECHAR', 120)
+    end
+    if fechar then G.cancelar(); escanear = nil; ImGui.CloseCurrentPopup(ctx) end
+    ImGui.EndPopup(ctx)
+  else
+    escanear.abrir = true   -- fechou sem ser pelos botões (perdeu o foco): não perde a leitura
+  end
+end
+
 local function lista_presets(cursor, agora)
   local larg = ImGui.GetContentRegionAvail(ctx)
   local testar = 76
@@ -183,7 +261,7 @@ local function lista_presets(cursor, agora)
     ImGui.BeginDisabled(ctx, P.saida == nil)
     if ImGui.Button(ctx, 'Testar', testar, 0) then P.testar(p) end
     ImGui.EndDisabled(ctx)
-    dica('Manda o patch para a pedaleira agora, sem marcar nada no projeto.')
+    dica('Manda o patch agora pela saída do topo, a mesma das trocas do show. Não precisa do cabo USB.')
     ImGui.PopID(ctx)
     if clicou then P.por(p, cursor) end
   end
@@ -261,6 +339,14 @@ function UI.desenhar()
     rotulo('PRESETS')
     ImGui.SameLine(ctx)
     if ImGui.SmallButton(ctx, '+ Novo') then edicao = { nome = '', patch = '', abrir = true } end
+    ImGui.SameLine(ctx)
+    ImGui.BeginDisabled(ctx, tocando)
+    if ImGui.SmallButton(ctx, 'Escanear pedaleira') then
+      escanear = { abrir = true, nomes = false }
+      G.iniciar(P.saida_ligada)
+    end
+    ImGui.EndDisabled(ctx)
+    dica('Traz os nomes dos patches da GP-200 ligada no cabo USB. Só leitura.')
     if tocando then
       ImGui.SameLine(ctx)
       ImGui.TextColored(ctx, C.cinza_e, 'a troca entra no cursor, não onde está tocando')
@@ -274,6 +360,7 @@ function UI.desenhar()
     end
     janela_edicao(trocas)
     janela_excluir(trocas)
+    janela_escanear()
     ImGui.End(ctx)
   end
   ImGui.PopFont(ctx)

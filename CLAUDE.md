@@ -82,6 +82,9 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 - Medido no REAPER 7.66: o chase manda a última troca antes do ponto, mesmo de outra região, e no mesmo
   instante a que começa ali (a certa chega por último). Loop e parada no fim não vazam a vizinha.
   CC com valor diferente de 0 volta a 0 ao parar (por isso o BPM é opcional).
+- `lib/gp200.lua` (escanear): SysEx não oficial, só leitura; confere o número do patch na resposta e
+  não importa nada se algo vier errado. `MIDI_GetRecentInputEvent` entrega blocos de 384 bytes. Funcionou
+  na GP-200 dele em 2026-12-29; numa porta virtual o macOS corta depois de uns 100 KB (não é o REAPER).
 - Testar sem encostar no REAPER aberto: `REAPER -newinst -cfgfile <pasta>/reaper.ini <script.lua>`.
 
 ## Instaladores e Windows
