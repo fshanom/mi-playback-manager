@@ -130,6 +130,9 @@ o dongle, mesmo com as janelas fechadas.
   em 1, 2 ou 4 compassos. Vale até a próxima mudança ou a próxima troca de patch; *DO PATCH* volta ao volume salvo.
   Usa o knob 3 da GP-200, que precisa estar no volume do patch. Ao parar, o REAPER zera esse knob e o programa
   devolve o volume: deixe o Playback Manager ou a MI Pedalboard aberta no show.
+- **Knobs 1 e 2:** a barra de cada um aparece sozinha nos patches em que o knob controla alguma coisa (isso se escolhe
+  na GP-200; salve o patch e escaneie de novo). Na primeira vez, clique em *MEDIR O KNOB*, com o dongle e o cabo USB
+  ligados e a música parada: o pedalboard fica mudo por um segundo. Depois funciona como o volume, sem o cabo.
 - **Os patches da música:** até 8. A janela sugere os que ela já usa e os que têm o nome dela; *+ Patch* põe
   outro e o botão direito muda ou tira.
 - **Mexer:** arraste, copie, corte ou apague os itens no REAPER, como qualquer outro. Com a janela

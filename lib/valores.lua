@@ -1,21 +1,27 @@
--- Volume do patch da GP-200 na linha do tempo, pelo knob 3 (CC 20, 0 a 100).
+-- Valores da GP-200 na linha do tempo: volume do patch (knob 3, CC 20) e knobs 1 e 2 (CC 16 e 18), de 0 a 100.
 --
--- Por que o knob 3: nos patches dele esse knob é o volume do patch (o escaneamento confere). O CC 7 faria o
--- mesmo, mas ao parar o REAPER 7.66 manda 127 nele, ou seja, volume no máximo. No CC 20 ele manda 0, e
--- V.ao_parar devolve o volume do patch em seguida (medido em 2026-12-29).
+-- O volume vai pelo knob 3: nos patches dele esse knob é o volume do patch (o escaneamento confere). O CC 7
+-- faria o mesmo, mas ao parar o REAPER 7.66 manda 127 nele, ou seja, volume no máximo. Nestes ele manda 0, e
+-- ao_parar devolve o valor do patch em seguida (medido em 2026-12-29).
 --
--- Cada mudança é um item na faixa PEDALBOARD CTL com P_EXT:MI_VOLUME = "<s desde o começo>:<volume>;...".
--- Vale até a próxima mudança ou a próxima troca de patch, que carrega o volume dela.
+-- Knobs 1 e 2 mexem no parâmetro que cada patch pôs neles (preset.k1, k2). A escala (o 0 e o 100 do knob, na
+-- unidade do parâmetro) sai de uma medição na pedaleira (gp200.lua) e fica em P.dados.faixas.
+--
+-- Cada mudança é um item na faixa PEDALBOARD CTL com a marca do controle = "<s desde o começo>:<valor>;...".
+-- Vale até a próxima mudança do mesmo controle ou a próxima troca de patch, que carrega os valores dela.
 
 local P = require 'pedaleira'
 local E = require 'efeitos'
 
-local V = {}
-
-local MARCA = 'P_EXT:MI_VOLUME'
-local CC = 20
 local JUNTO = 0.02       -- s
-local REPETE = 0.25      -- s: repõe o volume depois de um play no meio (o patch carrega por último)
+local REPETE = 0.25      -- s: repõe o valor depois de um play no meio (o patch carrega por último)
+
+local todos = {}
+
+-- c = { id, cc, nome, marca, base(preset) }. base: o valor do patch de 0 a 100; nil não se sabe; -1 não dá.
+local function controle(c)
+local V = { id = c.id, cc = c.cc, nome = c.nome, base = c.base }
+local MARCA, CC = c.marca, c.cc
 
 function V.niveis()
   local lista = {}
@@ -52,10 +58,9 @@ local function valendo(niveis, pos)
 end
 V.valendo = valendo
 
--- O volume salvo no patch que vale em pos. nil: não se sabe; -1: o knob 3 dele não é o volume.
 function V.do_patch(trocas, pos)
   local t = P.valendo(trocas, pos)
-  return t and t.preset and t.preset.vol
+  return t and t.preset and c.base(t.preset)
 end
 
 function V.em(trocas, niveis, pos)
@@ -81,7 +86,8 @@ end
 
 function V.rotulo(n)
   local de, ate = n.pontos[1][2], n.pontos[#n.pontos][2]
-  return de == ate and 'Volume ' .. ate or ('Volume %d a %d'):format(de, ate)
+  local un = c.id == 'volume' and '' or '%'
+  return de == ate and c.nome .. ' ' .. ate .. un or ('%s %d a %d%s'):format(c.nome, de, ate, un)
 end
 
 -- Encurta cada mudança até a próxima ou até a troca de patch, e refaz o MIDI. Sem ponto de undo.
@@ -98,9 +104,6 @@ function V.acertar(trocas)
   return mexeu
 end
 
-local efeitos = P.acertar_efeitos
-P.acertar_efeitos = function(trocas) return efeitos(trocas) + V.acertar(trocas) end
-
 local function apagar(n) reaper.DeleteTrackMediaItem(reaper.GetMediaItemTrack(n.item), n.item) end
 
 -- Tira de [de, ate] o que já houver, sem ponto de undo.
@@ -113,7 +116,7 @@ end
 
 -- Grava uma mudança em pos. pontos = { { s desde pos, volume }, ... }. Vale até a próxima, a próxima troca ou o fim.
 function V.gravar(r, pos, pontos)
-  P.com_undo('volume ' .. pontos[#pontos][2], function()
+  P.com_undo(c.nome .. ' ' .. pontos[#pontos][2], function()
     V.abrir_espaco(pos, pos + pontos[#pontos][1])
     local txt = {}
     for i, p in ipairs(pontos) do txt[i] = ('%.3f:%d'):format(p[1], p[2]) end
@@ -133,11 +136,11 @@ function V.rampa(v0, v, dur)
   return pontos
 end
 
-function V.tirar(n) P.com_undo('tira o volume', function() apagar(n); P.acertar_trocas() end) end
+function V.tirar(n) P.com_undo('tira ' .. c.nome, function() apagar(n); P.acertar_trocas() end) end
 
 -- Daqui em diante, o volume do patch.
 function V.voltar(n, pos)
-  P.com_undo('volume do patch', function()
+  P.com_undo(c.nome .. ' do patch', function()
     if pos < n.pos + JUNTO then apagar(n) else reaper.SetMediaItemInfo_Value(n.item, 'D_LENGTH', pos - n.pos) end
     P.acertar_trocas()
   end)
@@ -145,16 +148,47 @@ end
 
 function V.mandar(v) P.mandar_cc(CC, v) end
 
--- O REAPER acabou de parar e zerou o knob 3: devolve o volume. Sem isso a guitarra ficaria muda.
+-- O REAPER acabou de parar e zerou este controle: devolve o valor. Sem isso o volume ficaria mudo.
 function V.ao_parar(trocas, onde, pausado)
   local niveis = V.niveis()
   if #niveis == 0 then return end
   local v = pausado and V.em(trocas, niveis, onde) or V.do_patch(trocas, onde)
   if not v then          -- música sem patch: vale o último antes dela, que é o que o REAPER mandou
-    for _, t in ipairs(trocas) do if not t.mudo and t.pos <= onde and t.preset then v = t.preset.vol end end
+    for _, t in ipairs(trocas) do if not t.mudo and t.pos <= onde and t.preset then v = c.base(t.preset) end end
   end
   if v and v >= 0 then V.mandar(v) end
 end
-E.ao_parar = V.ao_parar
 
+todos[#todos + 1] = V
 return V
+end
+
+local M = { todos = todos }
+
+M.volume = controle { id = 'volume', cc = 20, nome = 'Volume', marca = 'P_EXT:MI_VOLUME',
+  base = function(p) return p.vol end }
+
+-- A escala do parâmetro que um knob controla: { no 0, no 100 }, ou nil se ainda não foi medida.
+function M.faixa(k) return k and P.dados.faixas[k.fx .. ':' .. k.param] end
+
+for i = 1, 2 do
+  M['knob' .. i] = controle { id = 'knob' .. i, cc = 14 + 2 * i, nome = 'Knob ' .. i, marca = 'P_EXT:MI_KNOB' .. i,
+    base = function(p)
+      local k = p['k' .. i]
+      local f = M.faixa(k)
+      if not k then return p.mod and -1 or nil end
+      if not f then return nil end
+      if f[1] == f[2] then return -1 end
+      return math.max(0, math.min(100, math.floor((k.valor - f[1]) / (f[2] - f[1]) * 100 + 0.5)))
+    end }
+end
+
+local efeitos = P.acertar_efeitos
+P.acertar_efeitos = function(trocas)
+  local n = efeitos(trocas)
+  for _, V in ipairs(todos) do n = n + V.acertar(trocas) end
+  return n
+end
+E.ao_parar = function(...) for _, V in ipairs(todos) do V.ao_parar(...) end end
+
+return M

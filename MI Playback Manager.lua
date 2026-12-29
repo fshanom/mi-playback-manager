@@ -28,7 +28,7 @@ local MIDI = require 'midi'
 local MiShow = require 'mishow'
 local Ped = require 'pedaleira'
 local Efeitos = require 'efeitos'
-require 'volume'         -- devolve o volume do patch ao parar
+require 'valores'        -- devolve o volume e os knobs do patch ao parar
 
 math.randomseed(math.floor(reaper.time_precise() * 1000) % 2147483647)
 

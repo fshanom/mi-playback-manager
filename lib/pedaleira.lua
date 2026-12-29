@@ -62,6 +62,12 @@ end
 
 -- dados --------------------------------------------------------------------------
 
+local function knob_salvo(k)
+  if type(k) ~= 'table' then return nil end
+  local b, p, fx, v = tonumber(k.bloco), tonumber(k.param), tonumber(k.fx), tonumber(k.valor)
+  return b and p and fx and v and { bloco = math.floor(b), param = math.floor(p), fx = math.floor(fx), valor = v } or nil
+end
+
 local function normalizar(d)
   if type(d) ~= 'table' then d = {} end
   d.versao = 1
@@ -75,10 +81,16 @@ local function normalizar(d)
       vistos[p.id] = true
       limpos[#limpos + 1] = { id = p.id, nome = tostring(p.nome or ''), patch = P.nome_patch(n),
         mod = type(p.mod) == 'string' and p.mod:match('^[01]+$') or nil,   -- módulos ligados nele (gp200.lua)
-        vol = tonumber(p.vol) and U.clamp(math.floor(tonumber(p.vol)), -1, 100) or nil }
+        vol = tonumber(p.vol) and U.clamp(math.floor(tonumber(p.vol)), -1, 100) or nil,
+        k1 = knob_salvo(p.k1), k2 = knob_salvo(p.k2), knobs = p.knobs == true or nil }   -- knobs: já foram lidos
     end
   end
   d.presets = limpos
+  local faixas = {}        -- "<efeito>:<parâmetro>" -> { no 0 do knob, no 100 }
+  for ch, f in pairs(type(d.faixas) == 'table' and d.faixas or {}) do
+    if type(ch) == 'string' and type(f) == 'table' and tonumber(f[1]) and tonumber(f[2]) then faixas[ch] = { tonumber(f[1]), tonumber(f[2]) } end
+  end
+  d.faixas = faixas
   local pads = {}
   for _, m in ipairs(type(d.pads) == 'table' and d.pads or {}) do
     if type(m) == 'table' and type(m.ids) == 'table' then
@@ -588,7 +600,7 @@ end
 function P.editar(preset, nome, patch)
   com_undo('muda o patch', function()
     patch = P.nome_patch(P.numero(patch))
-    if patch ~= preset.patch then preset.mod, preset.vol = nil, nil end
+    if patch ~= preset.patch then preset.mod, preset.vol, preset.k1, preset.k2, preset.knobs = nil, nil, nil, nil, nil end
     preset.nome, preset.patch = nome, patch
     P.salvar()
     P.acertar_trocas()
@@ -628,19 +640,25 @@ function P.comparar(lidos, de, ate)
   return novos, outros
 end
 
--- Guarda o que cada patch da lista traz: módulos ligados e volume. Devolve de quantos se soube.
+-- Guarda o que cada patch da lista traz: módulos ligados, volume e knobs. Devolve de quantos se soube.
 function P.guardar_modulos(lidos)
-  local mod, n, mudou = {}, 0, false
+  local mod, n = {}, 0
   for _, l in ipairs(lidos) do mod[P.nome_patch(l.n)] = l end
   for _, p in ipairs(P.dados.presets) do
     local m = mod[p.patch]
     if m and m.mod then
       n = n + 1
-      if p.mod ~= m.mod or p.vol ~= m.vol then p.mod, p.vol, mudou = m.mod, m.vol, true end
+      p.mod, p.vol, p.k1, p.k2, p.knobs = m.mod, m.vol, m.k1, m.k2, true
     end
   end
-  if mudou then P.salvar(); P.acertar_trocas() end
+  if n > 0 then P.salvar(); P.acertar_trocas() end
   return n
+end
+
+function P.guardar_faixa(k, f)
+  P.dados.faixas[k.fx .. ':' .. k.param] = f
+  P.salvar()
+  P.acertar_trocas()
 end
 
 -- Os que já estão na lista mantêm o id: as trocas marcadas continuam valendo.
@@ -648,7 +666,8 @@ function P.importar(novos, outros)
   com_undo('importa os patches da GP-200', function()
     for _, o in ipairs(outros or {}) do o.preset.nome = o.nome end
     local lista = P.dados.presets
-    for _, l in ipairs(novos) do lista[#lista + 1] = { id = U.uid(), nome = l.nome, patch = P.nome_patch(l.n), mod = l.mod, vol = l.vol } end
+    for _, l in ipairs(novos) do lista[#lista + 1] = { id = U.uid(), nome = l.nome, patch = P.nome_patch(l.n), mod = l.mod, vol = l.vol,
+      k1 = l.k1, k2 = l.k2, knobs = l.mod and true or nil } end
     local ordem = {}
     for i, p in ipairs(lista) do ordem[p] = i end
     table.sort(lista, function(a, b)

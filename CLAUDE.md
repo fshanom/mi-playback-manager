@@ -96,9 +96,13 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 - Trecho `<cc>:1` = contrário do patch de onde começa (`preset.mod`, lido no escaneamento; os blocos do patch
   foram conferidos na GP-200 dele em 2026-12-29). Ao parar, o REAPER manda 0 nos CCs: `E.vigiar` (nas duas
   janelas) devolve o módulo que o patch traz ligado.
-- `lib/volume.lua`: volume do patch pelo knob 3 (CC 20). Nunca usar o CC 7: ao parar, o REAPER 7.66 manda 127 nele.
-  No CC 20 ele manda 0, e `V.ao_parar` devolve o do patch. A expressão (CC 11) ficou de fora: a GP-200 reaplica a
-  posição do pedal físico a cada patch, e o 0 ao parar mudaria o volume. Knobs 1 e 2 estão vazios nos patches do show.
+- `lib/valores.lua`: volume do patch pelo knob 3 (CC 20) e knobs 1 e 2 (CC 16 e 18). Nunca usar o CC 7: ao parar, o REAPER 7.66 manda 127 nele.
+  No CC 20 ele manda 0, e `ao_parar` devolve o do patch. A expressão (CC 11) ficou de fora: a GP-200 reaplica a
+  posição do pedal físico a cada patch, e o 0 ao parar mudaria o volume.
+  Os knobs 1 e 2 estavam vazios nos patches do show em 2026-12-29; cada barra só aparece se o patch usa o knob.
+  O escaneamento lê bloco, parâmetro e valor (`preset.k1`, `k2`); a escala vem de `G.medir`, que manda 0 e 50 pelo
+  dongle com o volume em 0 e lê a resposta no USB, e fica em `P.dados.faixas['<efeito>:<parâmetro>']`. As tabelas de
+  parâmetros públicas são GPL-3: não copiar para cá.
 - `lib/gp200.lua` (escanear): SysEx não oficial, só leitura; confere o número do patch na resposta e
   não importa nada se algo vier errado. `MIDI_GetRecentInputEvent` entrega blocos de 384 bytes. Funcionou
   na GP-200 dele em 2026-12-29; numa porta virtual o macOS corta depois de uns 100 KB (não é o REAPER).

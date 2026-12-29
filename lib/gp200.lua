@@ -17,7 +17,7 @@ G.ULTIMO = 255              -- os testes baixam este número
 
 G.estado = nil   -- nil | 'lendo' | 'pronto' | 'erro'
 G.erro = nil
-G.lidos = {}     -- { { n = 0..255, nome, mod, vol } }
+G.lidos = {}     -- { { n = 0..255, nome, mod, vol, k1, k2 } }
 G.atual = 0
 
 function G.pedido(n)
@@ -48,7 +48,7 @@ end
 -- O patch tem 11 blocos de 72 bytes a partir do 121º: 14 00 44 00, número do bloco, ligado (1) ou não (0).
 local KNOB3 = '\x10\0\4\0\2\x0B\0'      -- o knob 3 é o volume do patch
 local BLOCO = { 0, 2, 3, 4, 5, 6, 7, 8, 9, 1 }   -- PRE DST AMP NR CAB EQ MOD DLY RVB WAH
-function G.modulos(partes)
+function G.modulos(partes)   -- devolve também o volume e os knobs 1 e 2: { bloco, param, fx, valor }
   local ordem = {}
   for pos in pairs(partes) do ordem[#ordem + 1] = pos end
   table.sort(ordem)
@@ -64,7 +64,18 @@ function G.modulos(partes)
   end
   -- volume salvo no patch, ou -1 se o knob 3 dele controla outra coisa
   local vol = dados:byte(17)
-  return table.concat(lista), dados:sub(1073, 1079) == KNOB3 and vol <= 100 and vol or -1
+  local knobs = {}
+  for i = 1, 2 do
+    local a = 1057 + (i - 1) * 8
+    local bloco, param = dados:byte(a + 5, a + 6)
+    -- 0B é o volume do patch, que já tem o controle dele
+    if dados:sub(a, a + 4) == '\x10\0\4\0' .. string.char(i - 1) and bloco <= 10 and param < 15 then
+      local b = 121 + bloco * 72
+      knobs[i] = { bloco = bloco, param = param, fx = ('<I4'):unpack(dados, b + 8),
+        valor = math.floor(('<f'):unpack(dados, b + 12 + param * 4) * 1000 + 0.5) / 1000 }
+    end
+  end
+  return table.concat(lista), dados:sub(1073, 1079) == KNOB3 and vol <= 100 and vol or -1, knobs[1], knobs[2]
 end
 
 local function achar(quantos, nome_de)
@@ -144,8 +155,8 @@ function G.quadro()
     if n ~= G.atual then
       return falhou(('A GP-200 respondeu de um jeito que eu não conheço no patch %d. Nada foi importado.'):format(G.atual + 1))
     end
-    local mod, vol = G.modulos(G.partes)
-    if nome ~= '' then G.lidos[#G.lidos + 1] = { n = n, nome = nome, mod = mod, vol = vol } end
+    local mod, vol, k1, k2 = G.modulos(G.partes)
+    if nome ~= '' then G.lidos[#G.lidos + 1] = { n = n, nome = nome, mod = mod, vol = vol, k1 = k1, k2 = k2 } end
     G.partes, G.falhas = nil, 0
     if G.atual == G.ULTIMO then G.estado = 'pronto'; return end
     G.atual, G.pedir_em = G.atual + 1, agora + PAUSA
@@ -158,6 +169,62 @@ function G.quadro()
     end
     falhou(G.atual == 0 and 'A GP-200 não respondeu. Feche o programa da Valeton, veja se há algum aviso na tela do pedalboard e tente de novo.'
       or ('A GP-200 parou de responder no patch %d de 256. Nada foi importado.'):format(G.atual + 1))
+  end
+end
+
+-- Medir a escala de um knob: põe o patch, tira o volume, manda 0 e 50 no knob e lê o valor que a pedaleira
+-- informa pelo USB. Os comandos vão pela saída normal (o dongle): pelo USB ela só repete o que recebeu.
+-- Nada é gravado nela, e no fim o patch é recarregado. 50 em vez de 100: um ganho no máximo pode apitar.
+local BLOCOS = CABECA .. '\x12\x10\0\0\0'
+local function valor_informado(msg)
+  if msg:sub(1, #BLOCOS) ~= BLOCOS or #msg < 46 then return nil end
+  local d = msg:sub(#BLOCOS + 1, -2):gsub('(.)(.)', function(a, b) return string.char((a:byte() & 15) << 4 | b:byte() & 15) end)
+  if d:sub(1, 4) ~= '\5\0\x0C\0' then return nil end
+  return d:byte(5), d:byte(6), math.floor(('<f'):unpack(d, 13) * 1000 + 0.5) / 1000
+end
+
+G.medicao = nil          -- { estado = 'medindo' | 'pronto' | 'erro', erro, faixa }
+
+-- trocar(): manda o patch. mandar(cc, valor). knob: o do escaneamento.
+function G.medir(ligada, trocar, mandar, cc, knob)
+  local ent = achar(reaper.GetNumMIDIInputs(), reaper.GetMIDIInputName)
+  local erro
+  if reaper.GetPlayState() ~= 0 then erro = 'Pare a música para medir.'
+  elseif not ent then erro = 'Ligue também o cabo USB: é por ele que o pedalboard informa o valor.'
+  elseif ligada(ent, 'midiins') == false then erro = 'Ligue a entrada da GP-200 em Preferences > MIDI Devices.' end
+  if erro then G.medicao = { estado = 'erro', erro = erro } return end
+  G.entrada, G.visto = ent, reaper.MIDI_GetRecentInputEvent(0)
+  G.medicao = { estado = 'medindo', trocar = trocar, mandar = mandar, cc = cc, knob = knob, passo = 0, em = 0, lidos = {} }
+end
+
+function G.quadro_medicao()
+  local m = G.medicao
+  if not m or m.estado ~= 'medindo' then return end
+  local agora = reaper.time_precise()
+  for _, msg in ipairs(novas()) do
+    local bloco, param, v = valor_informado(msg)
+    if bloco == m.knob.bloco and param == m.knob.param and m.espera then m.lidos[m.espera] = v end
+  end
+  local function acabar(estado, erro)
+    m.trocar()
+    m.estado, m.erro = estado, erro
+  end
+  if reaper.GetPlayState() ~= 0 then return acabar('erro', 'A música começou a tocar, e a medição parou.') end
+  if m.espera then
+    if m.lidos[m.espera] then m.espera, m.em = nil, agora + 0.05
+    elseif agora > m.em then return acabar('erro', 'O pedalboard não informou o valor. O dongle e o cabo USB precisam estar ligados.') end
+    return
+  end
+  if agora < m.em then return end
+  m.passo = m.passo + 1
+  if m.passo == 1 then m.trocar(); m.em = agora + 0.3
+  elseif m.passo == 2 then m.mandar(20, 0); m.em = agora + 0.1
+  elseif m.passo == 3 or m.passo == 4 then
+    m.espera, m.em = m.passo == 3 and 0 or 50, agora + 1
+    m.mandar(m.cc, m.espera)
+  else
+    m.faixa = { m.lidos[0], m.lidos[0] + (m.lidos[50] - m.lidos[0]) * 2 }
+    acabar('pronto')
   end
 end
 

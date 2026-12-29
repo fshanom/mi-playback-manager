@@ -196,7 +196,7 @@ function E.vigiar()
   if not devolver_em or agora < devolver_em then return end
   devolver_em = nil
   local trocas, trechos, vistos = P.trocas(), E.trechos(), {}
-  if E.ao_parar then E.ao_parar(trocas, onde, estado & 2 == 2) end   -- volume.lua
+  if E.ao_parar then E.ao_parar(trocas, onde, estado & 2 == 2) end   -- valores.lua
   for _, t in ipairs(trechos) do
     if E.serve(t.chave) and not vistos[t.cc] then
       vistos[t.cc] = true

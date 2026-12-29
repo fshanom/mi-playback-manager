@@ -6,7 +6,7 @@ local Rg = require 'regioes'
 local G = require 'gp200'
 local CMD = require 'comandos_gp200'
 local E = require 'efeitos'
-local V = require 'volume'
+local Valores = require 'valores'
 
 local UI = {}
 local ImGui, ctx, F
@@ -325,7 +325,7 @@ local function transporte(r, tocando)
   -- sempre uma linha: os patches não podem sair do lugar
   local txt = recado and reaper.time_precise() < recado_ate and recado
     or tocando and 'Clique num patch para gravar aqui.'
-    or 'Parado: efeito grava no cursor, patch só testa.'
+    or 'Parado: grava no cursor, patch só testa.'
   ImGui.AlignTextToFramePadding(ctx)
   ImGui.TextColored(ctx, tocando and C.diag or C.cinza_c, txt)
   if P.pode_desfazer() then
@@ -414,10 +414,10 @@ end
 local function desenhar_efeitos(trechos, r, pads, onde, trocas)
   rotulo('EFEITOS')
   local falta = false      -- patch da música que ninguém leu: não se sabe o que ele traz ligado
-  for _, p in ipairs(pads) do falta = falta or not p.mod or not p.vol end
+  for _, p in ipairs(pads) do falta = falta or not p.mod or not p.vol or not p.knobs end
   if falta then
     ImGui.PushTextWrapPos(ctx, 0)
-    ImGui.TextColored(ctx, C.diag, 'Falta ler os patches do pedalboard: o que cada um traz ligado e o volume dele.')
+    ImGui.TextColored(ctx, C.diag, 'Falta ler os patches do pedalboard: o que cada um traz ligado, o volume e os knobs.')
     ImGui.PopTextWrapPos(ctx)
     if botao('ESCANEAR AGORA (CABO USB)', -1, true) then abrir_escanear() end
     ImGui.Spacing(ctx)
@@ -453,80 +453,133 @@ local function desenhar_efeitos(trechos, r, pads, onde, trocas)
   end
 end
 
--- volume -------------------------------------------------------------------------------------------
+-- volume e knobs -----------------------------------------------------------------------------------
 
 local SUBIDAS = { { 'na hora', 0 }, { 'em 1 comp.', 1 }, { 'em 2 comp.', 2 }, { 'em 4 comp.', 4 } }
-local subida = 1
-local arraste            -- arrastando: { v, pos, pontos (só tocando), mandado, quando }
+local subida = {}        -- id do controle -> posição em SUBIDAS
+local arraste            -- arrastando: { id, v, pos, pontos (só tocando), mandado, quando }
+local NOME_BLOCO = { [0] = 'PRE', 'WAH', 'DST', 'AMP', 'NR', 'CAB', 'EQ', 'MOD', 'DLY', 'RVB', 'VOL' }
 
 local function compassos_em_s(pos, n)
   local b, m = reaper.TimeMap2_timeToBeats(P.proj, pos + 0.001)
   return reaper.TimeMap2_beatsToTime(P.proj, b, m + n) - pos - 0.001
 end
 
--- Tocando, grava o movimento como foi feito. Parado, a mudança entra no cursor ao soltar.
-local function desenhar_volume(r, trocas, onde, tocando)
+-- Uma barra. Tocando, grava o movimento como foi feito. Parado, a mudança entra no cursor ao soltar.
+-- formato(v): como mostrar o valor do knob.
+local function barra(V, r, trocas, onde, tocando, formato)
+  ImGui.PushID(ctx, V.id)
   local niveis = V.niveis()
   local no_patch = V.do_patch(trocas, onde)
-  rotulo('VOLUME')
-  if not no_patch or no_patch < 0 then
-    ImGui.PushTextWrapPos(ctx, 0)
-    ImGui.TextColored(ctx, C.cinza_e, no_patch and 'O knob 3 deste patch não está no volume, então não dá para mexer nele daqui.'
-      or 'Ponha um patch nesta parte, já lido do pedalboard, para mexer no volume.')
-    ImGui.PopTextWrapPos(ctx)
-    arraste = nil
-    return
-  end
   local nivel = V.valendo(niveis, onde)
+  local meu = arraste and arraste.id == V.id and arraste or nil
+  local valor = meu and meu.v or V.em(trocas, niveis, onde)
   local larg = ImGui.GetContentRegionAvail(ctx)
   ImGui.SetNextItemWidth(ctx, larg - 126 - 84 - 16)
-  local mudou, v = ImGui.SliderInt(ctx, '##volume', arraste and arraste.v or V.em(trocas, niveis, onde), 0, 100, '%d', ImGui.SliderFlags_AlwaysClamp)
+  local mudou, v = ImGui.SliderInt(ctx, '##' .. V.id, valor, 0, 100, formato and formato(valor) or '%d', ImGui.SliderFlags_AlwaysClamp)
   local soltou = ImGui.IsItemDeactivated(ctx)
-  dica(('Volume salvo no patch: %d. Tocando, o movimento fica gravado; parado, a mudança entra no cursor.'):format(no_patch))
+  dica(('Salvo no patch: %s. Tocando, o movimento fica gravado; parado, a mudança entra no cursor.')
+    :format(formato and formato(no_patch) or no_patch))
   local agora = reaper.time_precise()
   if mudou then
-    if not arraste then
-      arraste = { pos = onde, quando = 0, pontos = tocando and {} or nil }
+    if not meu then
+      meu = { id = V.id, pos = onde, quando = 0, pontos = tocando and {} or nil }
+      arraste = meu
       if tocando then      -- o que já estava gravado aqui não pode brigar com a mão
         V.abrir_espaco(onde, onde)
         P.acertar_trocas()
       end
     end
-    arraste.v = v
-    if arraste.pontos and onde >= arraste.pos then table.insert(arraste.pontos, { onde - arraste.pos, v }) end
+    meu.v = v
+    if meu.pontos and onde >= meu.pos then table.insert(meu.pontos, { onde - meu.pos, v }) end
   end
-  if arraste and arraste.mandado ~= arraste.v and (soltou or agora - arraste.quando > 0.03) then
-    V.mandar(arraste.v)
-    arraste.mandado, arraste.quando = arraste.v, agora
+  if meu and meu.mandado ~= meu.v and (soltou or agora - meu.quando > 0.03) then
+    V.mandar(meu.v)
+    meu.mandado, meu.quando = meu.v, agora
   end
-  if arraste and soltou then
-    local a = arraste
+  local passo = subida[V.id] or 1
+  if meu and soltou then
     arraste = nil
-    local pontos = a.pontos
+    local pontos = meu.pontos
     if pontos then pontos[1][1] = 0
     else
-      local n = SUBIDAS[subida][2]
-      pontos = V.rampa(V.em(trocas, niveis, a.pos), a.v, n > 0 and compassos_em_s(a.pos, n) or 0)
+      local n = SUBIDAS[passo][2]
+      pontos = V.rampa(V.em(trocas, niveis, meu.pos), meu.v, n > 0 and compassos_em_s(meu.pos, n) or 0)
     end
-    V.gravar(r, a.pos, pontos)
-    avisar(('Volume %d em %s.'):format(a.v, compasso(a.pos, r)))
+    V.gravar(r, meu.pos, pontos)
+    avisar(('%s %s em %s.'):format(V.nome, formato and formato(meu.v) or meu.v, compasso(meu.pos, r)))
   end
   ImGui.SameLine(ctx, 0, 8)
   ImGui.SetNextItemWidth(ctx, 126)
-  if ImGui.BeginCombo(ctx, '##subida', SUBIDAS[subida][1]) then
-    for i, s in ipairs(SUBIDAS) do if ImGui.Selectable(ctx, s[1], i == subida) then subida = i end end
+  if ImGui.BeginCombo(ctx, '##subida', SUBIDAS[passo][1]) then
+    for i, s in ipairs(SUBIDAS) do if ImGui.Selectable(ctx, s[1], i == passo) then subida[V.id] = i end end
     ImGui.EndCombo(ctx)
   end
-  dica('Com a música parada: o volume muda na hora, ou desliza até o novo valor em 1, 2 ou 4 compassos.')
+  dica('Com a música parada: o valor muda na hora, ou desliza até o novo em 1, 2 ou 4 compassos.')
   ImGui.SameLine(ctx, 0, 8)
   ImGui.BeginDisabled(ctx, nivel == nil)
   if botao('DO PATCH', 84) then
     V.voltar(nivel, onde)
     V.mandar(no_patch)
-    avisar(('Volume do patch (%d) em %s.'):format(no_patch, compasso(onde, r)))
+    avisar(('%s do patch em %s.'):format(V.nome, compasso(onde, r)))
   end
   ImGui.EndDisabled(ctx)
-  dica('Daqui em diante, volta ao volume salvo no patch.')
+  dica('Daqui em diante, volta ao valor salvo no patch.')
+  ImGui.PopID(ctx)
+end
+
+local function recado(txt)
+  ImGui.PushTextWrapPos(ctx, 0)
+  ImGui.TextColored(ctx, C.cinza_e, txt)
+  ImGui.PopTextWrapPos(ctx)
+end
+
+local medindo            -- o knob que está sendo medido
+
+local function desenhar_knob(i, k, preset, r, trocas, onde, tocando)
+  local V = Valores['knob' .. i]
+  rotulo(('KNOB %d: %s'):format(i, NOME_BLOCO[k.bloco]))
+  local f = Valores.faixa(k)
+  if not f then
+    if medindo then
+      recado('Medindo...')
+    else
+      ImGui.BeginDisabled(ctx, tocando)
+      if botao(('MEDIR O KNOB %d (DONGLE + CABO USB)'):format(i), -1) then
+        G.medir(P.saida_ligada, function() P.testar(preset) end, P.mandar_cc, V.cc, k)
+        medindo = k
+      end
+      ImGui.EndDisabled(ctx)
+      dica('Descobre a escala deste parâmetro. O pedalboard vai para este patch e fica mudo por um segundo. Nada é gravado nele.')
+    end
+    return
+  end
+  if f[1] == f[2] then return recado('Este parâmetro não se mexe pelo knob.') end
+  local decimal = math.abs(f[2] - f[1]) < 50
+  barra(V, r, trocas, onde, tocando, function(v)
+    return (decimal and '%.1f' or '%.0f'):format(f[1] + (f[2] - f[1]) * v / 100)
+  end)
+end
+
+local function desenhar_valores(r, trocas, onde, tocando)
+  G.quadro_medicao()
+  local m = G.medicao
+  if medindo and m and m.estado ~= 'medindo' then
+    if m.estado == 'pronto' then P.guardar_faixa(medindo, m.faixa); avisar('Knob medido. Já pode usar.')
+    else avisar(m.erro) end
+    medindo, G.medicao = nil, nil
+  end
+  local troca = P.valendo(trocas, onde)
+  local p = troca and troca.preset
+  rotulo('VOLUME')
+  if not p or not p.vol then
+    arraste = nil
+    return recado('Ponha um patch nesta parte, já lido do pedalboard, para mexer no volume e nos knobs.')
+  end
+  if p.vol < 0 then recado('O knob 3 deste patch não está no volume, então não dá para mexer nele daqui.')
+  else barra(Valores.volume, r, trocas, onde, tocando) end
+  for i = 1, 2 do if p['k' .. i] then desenhar_knob(i, p['k' .. i], p, r, trocas, onde, tocando) end end
+  if p.knobs and not p.k1 and not p.k2 then recado('Knobs 1 e 2: vazios neste patch.') end
 end
 
 -- O patch de uma linha: os da música primeiro, e a lista toda em "Outro patch...".
@@ -561,8 +614,10 @@ local function lista_partes(trocas, r, lista, onde, tocando, trechos)
   for _, t in ipairs(trechos) do
     if P.musica_em(t.pos) == r then linhas[#linhas + 1] = { pos = t.pos, trecho = t } end
   end
-  for _, n in ipairs(V.niveis()) do
-    if P.musica_em(n.pos) == r then linhas[#linhas + 1] = { pos = n.pos, nivel = n } end
+  for _, V in ipairs(Valores.todos) do
+    for _, n in ipairs(V.niveis()) do
+      if P.musica_em(n.pos) == r then linhas[#linhas + 1] = { pos = n.pos, nivel = n, V = V } end
+    end
   end
   for _, t in ipairs(soltas) do linhas[#linhas + 1] = { pos = t.pos, troca = t } end
   local function ordem(l) return l.nome and l.pos - 0.02 or l.pos end   -- a parte antes do que começa nela
@@ -572,7 +627,7 @@ local function lista_partes(trocas, r, lista, onde, tocando, trechos)
   local atual, herda, tirar
   for i, l in ipairs(linhas) do if l.pos <= onde + 0.02 then atual = i end end
   for i, l in ipairs(linhas) do
-    ImGui.PushID(ctx, ('%.4f%s'):format(l.pos, l.trecho and l.trecho.chave or l.nivel and 'volume' or ''))
+    ImGui.PushID(ctx, ('%.4f%s'):format(l.pos, l.trecho and l.trecho.chave or l.nivel and l.V.id or ''))
     local x = ImGui.GetCursorPosX(ctx)
     if ImGui.Selectable(ctx, '##ir', i == atual, 0, col - 8, ImGui.GetFrameHeight(ctx)) then ir_para(l.pos, tocando) end
     dica(l.nome and 'Compasso ' .. compasso(l.pos, r) .. '. Clique para ir até aqui.' or 'Clique para ir até aqui.')
@@ -582,10 +637,10 @@ local function lista_partes(trocas, r, lista, onde, tocando, trechos)
     ImGui.SameLine(ctx, x + col)
     if l.nivel then
       ImGui.AlignTextToFramePadding(ctx)
-      ImGui.Text(ctx, ('%s até %s'):format(V.rotulo(l.nivel), l.nivel.fim > r.fim - 0.02 and 'o fim' or compasso(l.nivel.fim, r)))
+      ImGui.Text(ctx, ('%s até %s'):format(l.V.rotulo(l.nivel), l.nivel.fim > r.fim - 0.02 and 'o fim' or compasso(l.nivel.fim, r)))
       ImGui.SameLine(ctx, x + larg - 28)
-      if ImGui.Button(ctx, '×', 28, 0) then V.tirar(l.nivel) end
-      dica('Tira esta mudança de volume.')
+      if ImGui.Button(ctx, '×', 28, 0) then l.V.tirar(l.nivel) end
+      dica('Tira esta mudança.')
     elseif l.trecho then
       ImGui.AlignTextToFramePadding(ctx)
       local t = l.trecho
@@ -772,7 +827,7 @@ function UI.desenhar()
         desenhar_pads(pads, r, agora, tocando)
         local trechos = E.trechos()
         desenhar_efeitos(trechos, r, pads, onde, trocas)
-        desenhar_volume(r, trocas, onde, tocando)
+        desenhar_valores(r, trocas, onde, tocando)
         ImGui.Spacing(ctx)
         rotulo('O QUE ACONTECE NA MÚSICA')
         local _, resto = ImGui.GetContentRegionAvail(ctx)
