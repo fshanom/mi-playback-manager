@@ -117,7 +117,8 @@ o dongle, mesmo com as janelas fechadas.
 - **Mexer:** arraste, copie, corte ou apague os itens no REAPER, como qualquer outro. Com a janela
   aberta, cada item se estica sozinho até a próxima troca ou até o fim da música.
 - **Presets:** *+ Novo*, ou botão direito para editar e excluir. Mudar o patch de um preset muda
-  todas as trocas dele. A lista vai dentro do projeto.
+  todas as trocas dele. A lista vai dentro do projeto. Um projeto sem lista já abre com a última
+  usada no computador ou, na falta dela, com os 23 patches do show (`lib/patches_gp200.lua`).
 - **Testar** manda o patch na hora, sem marcar nada.
 - **Outro computador:** ligue a saída do dongle em *Preferences → MIDI Devices* (*Enable output*). O
   projeto guarda a saída por número, que muda de um computador para outro; com o MI Playback ou a

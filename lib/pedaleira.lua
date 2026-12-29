@@ -16,6 +16,7 @@ local json = require 'json'
 local U = require 'util'
 local Rg = require 'regioes'
 local Mapa = require 'mapa'
+local PATCHES = require 'patches_gp200'
 
 local P = {}
 
@@ -82,14 +83,21 @@ local function ler(txt)
   return ok and type(d) == 'table' and d or nil
 end
 
--- Lê a lista do projeto. Sem lista no projeto, começa com a última usada neste computador.
+-- Lê a lista do projeto. Sem lista no projeto, começa com a última usada neste computador;
+-- sem nenhum preset, com os patches do show (patches_gp200.lua).
 function P.carregar(proj)
   P.proj = proj
   local ok, txt = reaper.GetProjExtState(proj, SECAO, CHAVE)
   local d = ok == 1 and ler(txt) or nil
-  P.no_projeto = d ~= nil
-  P.dados = normalizar(d or ler(reaper.GetExtState(SECAO, CHAVE)))
-  if d and #P.dados.presets > 0 then P.guardar_copia() end
+  local copia = ler(reaper.GetExtState(SECAO, CHAVE))
+  P.dados = normalizar(d or copia)
+  P.no_projeto = d ~= nil and #P.dados.presets > 0   -- senão a lista é gravada na 1ª troca
+  if #P.dados.presets == 0 and copia then P.dados.presets = normalizar(copia).presets end
+  if #P.dados.presets == 0 then
+    P.dados.presets = PATCHES
+    normalizar(P.dados)
+  end
+  if P.no_projeto then P.guardar_copia() end
 end
 
 function P.guardar_copia()

@@ -74,6 +74,7 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 ## Pedaleira (lib/pedaleira.lua, lib/ui_pedaleira.lua, MI Pedaleira.lua)
 - Itens MIDI com `P_EXT:MI_PATCH` = id do preset; dados em `ProjExtState('MI_PLAYBACK', 'pedaleira')`
   e cópia em `ExtState` persistente (semente dos próximos projetos).
+  Sem nenhuma das duas, ou com a lista vazia, vale `lib/patches_gp200.lua`; não trocar os ids dela.
 - GP-200: CC0 = 0 é 01-A a 32-D, 1 é 33-A a 64-D (o contrário do manual), depois o PC.
 - `acertar_trocas()` tem que ser idempotente (roda a cada mudança do projeto) e não cria undo, senão
   o ⌘Z trava nela.
