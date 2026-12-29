@@ -62,7 +62,7 @@ function G.iniciar(ligada)
   local ent = achar(reaper.GetNumMIDIInputs(), reaper.GetMIDIInputName)
   local sai = achar(reaper.GetNumMIDIOutputs(), reaper.GetMIDIOutputName)
   if not ent or not sai then
-    G.erro = 'Não achei a GP-200. Ligue a pedaleira neste computador com o cabo USB: o dongle sem fio não serve para escanear.'
+    G.erro = 'Não achei a GP-200. Ligue o pedalboard neste computador com o cabo USB: o dongle sem fio não serve para escanear.'
     return
   end
   local fe, fs = ligada(ent, 'midiins') == false, ligada(sai, 'midiouts') == false
@@ -132,7 +132,7 @@ function G.quadro()
       G.partes, G.pedir_em = nil, agora + 0.3
       return
     end
-    falhou(G.atual == 0 and 'A GP-200 não respondeu. Feche o programa da Valeton, veja se há algum aviso na tela da pedaleira e tente de novo.'
+    falhou(G.atual == 0 and 'A GP-200 não respondeu. Feche o programa da Valeton, veja se há algum aviso na tela do pedalboard e tente de novo.'
       or ('A GP-200 parou de responder no patch %d de 256. Nada foi importado.'):format(G.atual + 1))
   end
 end

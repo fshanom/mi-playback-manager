@@ -1,6 +1,6 @@
 -- @description MI Playback Manager: setlists e disparo do VS ao vivo (Memórias Idôneas)
 -- @author Filipe Shanom
--- @version 0.6.0
+-- @version 0.6.1
 -- @about
 --   Cada região do projeto é uma música. Monta setlists com a ordem do show, mostra a
 --   duração do set, faz loop de região e garante a transição entre as músicas
@@ -103,7 +103,7 @@ local function registrar_erro(onde, err)
   end
 end
 
--- Faixa PEDALEIRA: aponta para a saída certa deste computador (o .RPP guarda só o número).
+-- Faixa PEDALBOARD: aponta para a saída certa deste computador (o .RPP guarda só o número).
 local function quadro_pedaleira()
   Ped.carregar(proj_atual)
   if not Ped.faixa() then Ped.aviso = nil return end
@@ -129,7 +129,7 @@ local function quadro_motor()
   if agora - ultima_pedaleira > 2 then
     ultima_pedaleira = agora
     local ok2, err2 = xpcall(quadro_pedaleira, debug.traceback)
-    if not ok2 then registrar_erro('pedaleira', err2) end
+    if not ok2 then registrar_erro('pedalboard', err2) end
   end
   if agora - ultimo_batimento > 0.25 then
     reaper.SetExtState('MI_PLAYBACK', 'vivo', tostring(agora), false)
@@ -138,7 +138,7 @@ local function quadro_motor()
   if agora - ultima_checagem > 0.5 then
     local avisos = M.checar()
     for _, a in ipairs(MiShow.checar()) do avisos[#avisos + 1] = a end
-    if Ped.aviso then avisos[#avisos + 1] = { texto = 'Pedaleira: ' .. Ped.aviso } end
+    if Ped.aviso then avisos[#avisos + 1] = { texto = 'Pedalboard: ' .. Ped.aviso } end
     UI.checagem = avisos
     ultima_checagem = agora
   end

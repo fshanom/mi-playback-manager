@@ -1,4 +1,4 @@
--- Janela Pedaleira (ReaImGui): escolhe o patch pelo nome e põe a troca no cursor.
+-- Janela Pedalboard (ReaImGui): escolhe o patch pelo nome e põe a troca no cursor.
 
 local T = require 'tema'
 local P = require 'pedaleira'
@@ -56,7 +56,7 @@ end
 
 local function ajustes()
   if not ImGui.BeginPopup(ctx, 'ajustes') then return end
-  rotulo('SAÍDA DA PEDALEIRA')
+  rotulo('SAÍDA DO PEDALBOARD')
   ImGui.SetNextItemWidth(ctx, 280)
   if ImGui.BeginCombo(ctx, '##saida', P.dados.saida) then
     for _, s in ipairs(P.saidas()) do
@@ -86,13 +86,13 @@ local function ajustes()
     P.salvar()
     P.acertar_trocas()
   end
-  dica('Ao parar, o REAPER manda BPM 0 para a pedaleira. Teste na GP-200 antes de usar no show.')
+  dica('Ao parar, o REAPER manda BPM 0 para o pedalboard. Teste na GP-200 antes de usar no show.')
   ImGui.EndPopup(ctx)
 end
 
 local function topo()
   ImGui.AlignTextToFramePadding(ctx)
-  rotulo('MI PEDALEIRA')
+  rotulo('MI PEDALBOARD')
   ImGui.SameLine(ctx, 0, 16)
   if ImGui.Button(ctx, (P.aviso and 'Saída: ' .. P.dados.saida or 'Pronta: ' .. P.saida.nome) .. '##saida') then
     ImGui.OpenPopup(ctx, 'ajustes')
@@ -174,7 +174,7 @@ end
 local function resultado()
   local e = escanear
   if #G.lidos == 0 then
-    ImGui.Text(ctx, 'A pedaleira respondeu, mas nenhum patch tem nome.')
+    ImGui.Text(ctx, 'O pedalboard respondeu, mas nenhum patch tem nome.')
     if botao('FECHAR', 120) then return true end
     return
   end
@@ -193,9 +193,9 @@ local function resultado()
     for _, l in ipairs(novos) do ImGui.Text(ctx, P.nome_patch(l.n) .. '    ' .. l.nome) end
     for _, o in ipairs(outros) do
       ImGui.TextColored(ctx, e.nomes and C.diag or C.cinza_e, P.nome_patch(o.n) .. '    ' .. o.preset.nome
-        .. (e.nomes and '  >  ' .. o.nome or '  (na pedaleira: ' .. o.nome .. ')'))
+        .. (e.nomes and '  >  ' .. o.nome or '  (no pedalboard: ' .. o.nome .. ')'))
     end
-    if #novos + #outros == 0 then ImGui.TextColored(ctx, C.cinza_e, 'A lista já está igual à pedaleira.') end
+    if #novos + #outros == 0 then ImGui.TextColored(ctx, C.cinza_e, 'A lista já está igual ao pedalboard.') end
     ImGui.EndChild(ctx)
   end
   ImGui.BeginDisabled(ctx, #novos == 0 and not (e.nomes and #outros > 0))
@@ -208,14 +208,14 @@ end
 
 local function janela_escanear()
   if not escanear then return end
-  if escanear.abrir then ImGui.OpenPopup(ctx, 'Escanear pedaleira'); escanear.abrir = false end
+  if escanear.abrir then ImGui.OpenPopup(ctx, 'Escanear pedalboard'); escanear.abrir = false end
   G.quadro()
-  if ImGui.BeginPopupModal(ctx, 'Escanear pedaleira', nil, ImGui.WindowFlags_AlwaysAutoResize) then
+  if ImGui.BeginPopupModal(ctx, 'Escanear pedalboard', nil, ImGui.WindowFlags_AlwaysAutoResize) then
     local fechar
     if G.estado == 'lendo' then
       ImGui.Text(ctx, 'Lendo os nomes dos patches da GP-200...')
       ImGui.ProgressBar(ctx, G.atual / 256, 400, 0, ('%d de 256'):format(G.atual))
-      ImGui.TextColored(ctx, C.cinza_e, 'Só leitura: nada muda na pedaleira.')
+      ImGui.TextColored(ctx, C.cinza_e, 'Só leitura: nada muda no pedalboard.')
       fechar = botao('CANCELAR', 120)
     elseif G.estado == 'pronto' then
       ImGui.PushStyleColor(ctx, ImGui.Col_FrameBg, 0x45484AFF)   -- a do tema some no fundo do modal
@@ -311,7 +311,7 @@ function UI.desenhar()
   ImGui.PushFont(ctx, F.corpo)
   ImGui.SetNextWindowSize(ctx, 460, 760, ImGui.Cond_FirstUseEver)
   ImGui.SetNextWindowSizeConstraints(ctx, 360, 420, 10000, 10000)
-  local visivel, aberto = ImGui.Begin(ctx, 'MI Pedaleira', true, ImGui.WindowFlags_NoCollapse)
+  local visivel, aberto = ImGui.Begin(ctx, 'MI Pedalboard', true, ImGui.WindowFlags_NoCollapse)
   if visivel then
     local trocas = P.trocas()
     local tocando = reaper.GetPlayStateEx(P.proj) & 1 == 1
@@ -341,7 +341,7 @@ function UI.desenhar()
     if ImGui.SmallButton(ctx, '+ Novo') then edicao = { nome = '', patch = '', abrir = true } end
     ImGui.SameLine(ctx)
     ImGui.BeginDisabled(ctx, tocando)
-    if ImGui.SmallButton(ctx, 'Escanear pedaleira') then
+    if ImGui.SmallButton(ctx, 'Escanear pedalboard') then
       escanear = { abrir = true, nomes = false }
       G.iniciar(P.saida_ligada)
     end

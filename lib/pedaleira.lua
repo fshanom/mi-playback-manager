@@ -1,6 +1,6 @@
 -- Trocas de patch da pedaleira (Valeton GP-200) dentro do projeto do REAPER.
 --
--- Cada troca é um item MIDI na faixa PEDALEIRA, com o nome do patch. Quem manda o MIDI é o
+-- Cada troca é um item MIDI na faixa PEDALBOARD, com o nome do patch. Quem manda o MIDI é o
 -- próprio REAPER, então o show troca de patch em qualquer computador, mesmo com os scripts
 -- fechados. Este módulo só monta os itens e escolhe a saída da faixa.
 --
@@ -20,7 +20,8 @@ local PATCHES = require 'patches_gp200'
 
 local P = {}
 
-P.FAIXA = 'PEDALEIRA'
+P.FAIXA = 'PEDALBOARD'
+local FAIXA_ANTIGA = 'PEDALEIRA'   -- nome até a versão 0.6
 P.dados = nil            -- { saida, canal, bpm, presets = { { id, nome, patch } } }
 P.proj = nil
 P.aviso = nil            -- texto do problema da saída (nil = pronta)
@@ -160,6 +161,16 @@ function P.saida_ligada(num, chave)
   return (v >> (num % 32)) & 1 == 1
 end
 
+-- O receptor sem fio só ouve um por vez: conectado neste computador por Bluetooth, ele não
+-- recebe nada do dongle. No REAPER do Mac essa porta é "sincoaudio - ble device - Bluetooth";
+-- outros controles por Bluetooth não têm "sinco" no nome.
+local function receptor_no_bluetooth(saida)
+  local function eh(nome) nome = nome:lower() return nome:find('sinco', 1, true) and nome:find('bluetooth', 1, true) end
+  if not saida.nome:lower():find('sinco', 1, true) or eh(saida.nome) then return false end
+  for _, s in ipairs(P.saidas()) do if eh(s.nome) then return true end end
+  return false
+end
+
 -- Com esta opção desligada, dar play no meio da música não manda o patch que vale ali.
 local CHASE = 41992      -- Options: Chase MIDI note-on/CC/PC/pitch in project playback
 function P.ver_chase() P.sem_chase = reaper.GetToggleCommandState(CHASE) == 0 end
@@ -176,7 +187,7 @@ function P.faixa(proj)
     local _, marca = reaper.GetSetMediaTrackInfo_String(tr, MARCA_FAIXA, '', false)
     if marca == '1' then return tr end
     local _, nome = reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', '', false)
-    if nome == P.FAIXA then por_nome = por_nome or tr end
+    if nome == P.FAIXA or nome == FAIXA_ANTIGA then por_nome = por_nome or tr end
   end
   return por_nome
 end
@@ -185,6 +196,10 @@ end
 -- Sem o dongle, deixa como está: não troca por outra saída.
 function P.acertar_saida()
   local tr = P.faixa()
+  if tr then
+    local _, nome = reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', '', false)
+    if nome == FAIXA_ANTIGA then reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', P.FAIXA, true) end
+  end
   local s = P.achar_saida()
   P.saida = s
   if not s then
@@ -198,7 +213,9 @@ function P.acertar_saida()
   if P.saida_ligada(s.num) == false then
     P.aviso = ('"%s" está desligada em Preferences > MIDI Devices: ligue com Enable output.'):format(s.nome)
   elseif tr and reaper.GetMediaTrackInfo_Value(tr, 'B_MUTE') == 1 then
-    P.aviso = 'A faixa PEDALEIRA está muda: nada vai para a pedaleira.'
+    P.aviso = 'A faixa PEDALBOARD está muda: nada vai para o pedalboard.'
+  elseif receptor_no_bluetooth(s) then
+    P.aviso = 'O receptor do pedalboard está conectado por Bluetooth, e assim o dongle não chega nele. Desligue o Bluetooth do computador.'
   else
     P.aviso = nil
   end
@@ -359,7 +376,7 @@ local function com_undo(nome, f)
   reaper.PreventUIRefresh(1)
   local ok, err = xpcall(f, debug.traceback)
   reaper.PreventUIRefresh(-1)
-  reaper.Undo_EndBlock2(P.proj, 'Pedaleira: ' .. nome, -1)
+  reaper.Undo_EndBlock2(P.proj, 'Pedalboard: ' .. nome, -1)
   reaper.UpdateArrange()
   if not ok then error(err, 0) end
 end

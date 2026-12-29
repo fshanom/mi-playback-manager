@@ -71,7 +71,9 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 - Toda edição do setlist precisa passar por `D.marcar()` (sobe `D.revisao`), senão não é mandada.
 - Na tabela, campo vazio é `json.nulo` (nil some do JSON).
 
-## Pedaleira (lib/pedaleira.lua, lib/ui_pedaleira.lua, MI Pedaleira.lua)
+## Pedalboard (lib/pedaleira.lua, lib/ui_pedaleira.lua, MI Pedalboard.lua)
+- Na tela é "pedalboard" (pedido do Filipe); por dentro ficou `pedaleira` (módulos, ExtState, P_EXT) para
+  não perder o que já está marcado nos projetos.
 - Itens MIDI com `P_EXT:MI_PATCH` = id do preset; dados em `ProjExtState('MI_PLAYBACK', 'pedaleira')`
   e cópia em `ExtState` persistente (semente dos próximos projetos).
   Sem nenhuma das duas, ou com a lista vazia, vale `lib/patches_gp200.lua`; não trocar os ids dela.

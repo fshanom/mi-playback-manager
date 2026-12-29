@@ -1,11 +1,11 @@
--- @description MI Pedaleira: programa as trocas de patch da GP-200 na linha do tempo (Memórias Idôneas)
+-- @description MI Pedalboard: programa as trocas de patch da GP-200 na linha do tempo (Memórias Idôneas)
 -- @author Filipe Shanom
 -- @about
---   Clique num preset e a troca entra no cursor, como um item MIDI na faixa PEDALEIRA.
+--   Clique num preset e a troca entra no cursor, como um item MIDI na faixa PEDALBOARD.
 --   No show quem manda as trocas é o REAPER: esta janela pode ficar fechada.
 
 if not reaper.ImGui_GetBuiltinPath then
-  reaper.MB('Falta a extensão ReaImGui.\n\nInstale pelo ReaPack: Extensions > ReaPack > Browse packages > "ReaImGui".', 'MI Pedaleira', 0)
+  reaper.MB('Falta a extensão ReaImGui.\n\nInstale pelo ReaPack: Extensions > ReaPack > Browse packages > "ReaImGui".', 'MI Pedalboard', 0)
   return
 end
 
@@ -23,7 +23,7 @@ if reaper.set_action_options then reaper.set_action_options(1 | 4) end
 
 local ctx, fontes
 local function criar_contexto()
-  ctx = ImGui.CreateContext('MI Pedaleira')
+  ctx = ImGui.CreateContext('MI Pedalboard')
   fontes = T.fontes(ImGui, ctx)
 end
 criar_contexto()
@@ -36,7 +36,7 @@ local function registrar_erro(err)
   local msg = tostring(err)
   if erros[msg] then return end
   erros[msg] = true
-  reaper.ShowConsoleMsg('[MI Pedaleira] erro:\n' .. msg .. '\n\n')
+  reaper.ShowConsoleMsg('[MI Pedalboard] erro:\n' .. msg .. '\n\n')
 end
 
 local function quadro()

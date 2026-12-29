@@ -105,13 +105,13 @@ o pedal; a `GO, pausa e continua` faz o mesmo que o espaço. No *Actions*, selec
 aprender a nota MIDI. Funcionam com o REAPER em qualquer janela.
 Se a janela estiver fechada, só o **Parar** funciona (por segurança ele sempre para).
 
-## Pedaleira (janela MI Pedaleira)
+## Pedalboard (janela MI Pedalboard)
 
 Troca os patches da Valeton GP-200 junto com a música. Cada troca é um item MIDI na faixa
-**PEDALEIRA**, e quem manda é o próprio REAPER: funciona em qualquer computador com o projeto e
+**PEDALBOARD**, e quem manda é o próprio REAPER: funciona em qualquer computador com o projeto e
 o dongle, mesmo com as janelas fechadas.
 
-- **Abrir:** botão **PEDALEIRA** no MI Playback, ou `MI Pedaleira` na lista de ações.
+- **Abrir:** botão **PEDALBOARD** no MI Playback, ou `MI Pedalboard` na lista de ações.
 - **Marcar:** ponha o cursor onde o patch muda e clique no preset. Clicar em cima de uma troca
   que já existe muda o patch dela. A faixa é criada na primeira troca.
 - **Mexer:** arraste, copie, corte ou apague os itens no REAPER, como qualquer outro. Com a janela
@@ -119,21 +119,22 @@ o dongle, mesmo com as janelas fechadas.
 - **Presets:** *+ Novo*, ou botão direito para editar e excluir. Mudar o patch de um preset muda
   todas as trocas dele. A lista vai dentro do projeto. Um projeto sem lista já abre com a última
   usada no computador ou, na falta dela, com os 23 patches do show (`lib/patches_gp200.lua`).
-- **Escanear pedaleira** lê os nomes dos patches da GP-200 e mostra a lista antes de importar. Precisa
+- **Escanear pedalboard** lê os nomes dos patches da GP-200 e mostra a lista antes de importar. Precisa
   do cabo USB (o dongle não serve), com a entrada e a saída *GP-200* ligadas em *Preferences → MIDI
-  Devices*, a música parada e o programa da Valeton fechado. Só lê: nada muda na pedaleira. Quem já
+  Devices*, a música parada e o programa da Valeton fechado. Só lê: nada muda no pedalboard. Quem já
   está na lista mantém o nome daqui, a não ser que você marque para trocar. O ⌘Z não desfaz a lista.
 - **Testar** manda o patch na hora, sem marcar nada. Sai pela saída escolhida (o dongle),
   a mesma das trocas do show; não precisa do cabo USB.
 - **O Testar não troca?** O receptor sem fio só ouve um por vez: se o Mac estiver conectado nele por
-  Bluetooth, o dongle não chega na pedaleira. Desligue o Bluetooth do Mac.
+  Bluetooth, o dongle não chega no pedalboard. Desligue o Bluetooth do Mac. As duas janelas avisam quando
+  isso acontece.
 - **Outro computador:** ligue a saída do dongle em *Preferences → MIDI Devices* (*Enable output*). O
   projeto guarda a saída por número, que muda de um computador para outro; com o MI Playback ou a
-  MI Pedaleira aberta, a faixa é apontada para a saída certa pelo nome.
+  MI Pedalboard aberta, a faixa é apontada para a saída certa pelo nome.
 - **Comece cada música com uma troca.** Sem ela, o REAPER repete a última troca que vier antes na
   linha do tempo, mesmo de outra música.
 - Num loop que passa pelo começo de uma troca, o patch é mandado de novo a cada volta.
-- **BPM** (no botão da saída) vem desligado: ao parar, o REAPER manda BPM 0 para a pedaleira.
+- **BPM** (no botão da saída) vem desligado: ao parar, o REAPER manda BPM 0 para o pedalboard.
 
 ## Como a transição é garantida
 
