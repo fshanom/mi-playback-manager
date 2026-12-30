@@ -148,6 +148,9 @@ o dongle, mesmo com as janelas fechadas.
   do cabo USB (o dongle não serve), com a entrada e a saída *GP-200* ligadas em *Preferences → MIDI
   Devices*, a música parada e o programa da Valeton fechado. Só lê: nada muda no pedalboard. Quem já
   está na lista mantém o nome daqui, a não ser que você marque para trocar. O ⌘Z não desfaz a lista.
+  Antes de ler, reabre os aparelhos MIDI, para achar a GP-200 mesmo ligada depois do REAPER.
+- **Reconectar MIDI** (em *Ajustes*, ou junto do aviso de saída que falta): ligou o dongle ou a pedaleira com o REAPER
+  já aberto? Clique aqui, com a música parada, em vez de reabrir o REAPER.
 - **COMANDOS** testa o que mais a GP-200 aceita por MIDI: CTL 1 a 8 (cada clique inverte), liga/desliga de cada módulo, volume,
   knobs e expressão. Vai direto para a pedaleira, sem gravar nada no projeto.
 - **Testar** manda o patch na hora, sem marcar nada. Sai pela saída escolhida (o dongle),

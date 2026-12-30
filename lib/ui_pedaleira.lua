@@ -62,6 +62,27 @@ end
 
 -- topo --------------------------------------------------------------------------------
 
+local reconexao, reconexao_ate = nil, 0
+
+local function botao_reconectar()
+  ImGui.BeginDisabled(ctx, reaper.GetPlayStateEx(P.proj) ~= 0)
+  if botao('RECONECTAR MIDI') then
+    local ok = G.reabrir_midi()
+    P.acertar_saida()
+    reconexao = not ok and 'Não deu: pare a música em todas as abas de projeto.'
+      or P.saida and 'MIDI reaberto. Saída: ' .. P.saida.nome
+      or ('MIDI reaberto, mas "%s" não apareceu.'):format(P.dados.saida)
+    reconexao_ate = reaper.time_precise() + 6
+  end
+  ImGui.EndDisabled(ctx)
+  dica('Ligou o dongle ou o pedalboard com o REAPER já aberto? Reabre os aparelhos MIDI, com a música parada.')
+  if reaper.time_precise() < reconexao_ate then
+    ImGui.PushTextWrapPos(ctx, ImGui.GetCursorPosX(ctx) + 280)
+    ImGui.TextColored(ctx, C.cinza_c, reconexao)
+    ImGui.PopTextWrapPos(ctx)
+  end
+end
+
 local function ajustes()
   if not ImGui.BeginPopup(ctx, 'ajustes') then return end
   rotulo('SAÍDA DO PEDALBOARD')
@@ -76,6 +97,7 @@ local function ajustes()
     end
     ImGui.EndCombo(ctx)
   end
+  botao_reconectar()
   rotulo('CANAL MIDI')
   ImGui.SetNextItemWidth(ctx, 80)
   if ImGui.BeginCombo(ctx, '##canal', tostring(P.dados.canal)) then
@@ -120,6 +142,7 @@ local function topo()
     ImGui.PushTextWrapPos(ctx, 0)
     ImGui.TextColored(ctx, C.perigo, P.aviso)
     ImGui.PopTextWrapPos(ctx)
+    if not P.saida then ImGui.PushID(ctx, 'aviso'); botao_reconectar(); ImGui.PopID(ctx) end
   end
   if P.sem_chase then
     ImGui.PushTextWrapPos(ctx, 0)

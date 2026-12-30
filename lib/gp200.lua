@@ -12,6 +12,7 @@ local EDITOR = CABECA .. '\x11\x12\0\0\0\xF7'   -- o programa da Valeton também
 local TOTAL = 1176          -- bytes de um patch, já decodificado
 local ESPERA = 0.8          -- s sem o patch completo = não respondeu
 local PAUSA = 0.02          -- s entre um patch e o próximo pedido
+local REABRIR = 0.5         -- s depois de reabrir o MIDI, antes do primeiro pedido
 local TENTATIVAS = 3       -- pedidos do mesmo patch antes de desistir
 G.ULTIMO = 255              -- os testes baixam este número
 
@@ -85,6 +86,20 @@ local function achar(quantos, nome_de)
   end
 end
 
+-- Fecha e reabre os aparelhos MIDI. O REAPER não abre de verdade o que foi ligado depois dele: o
+-- aparelho aparece na lista, ligado, mas não responde (visto com a GP-200 em 29/12/2026).
+-- Só parado: tocando, cortaria as trocas e o clock no meio da música.
+function G.reabrir_midi()
+  for i = 0, math.huge do       -- também as outras abas de projeto
+    local proj = reaper.EnumProjects(i)
+    if not proj then break end
+    if reaper.GetPlayStateEx(proj) ~= 0 then return false end
+  end
+  if not reaper.APIExists('midi_reinit') then return false end
+  reaper.midi_reinit()
+  return true
+end
+
 -- ligada(num, 'midiins'|'midiouts') -> false se está desligada nas Preferences, nil se não se sabe
 function G.iniciar(ligada)
   G.estado, G.erro, G.lidos, G.atual = 'erro', nil, {}, 0
@@ -93,6 +108,7 @@ function G.iniciar(ligada)
     return
   end
   if reaper.GetPlayState() ~= 0 then G.erro = 'O REAPER está tocando ou em pausa. Para escanear, ele precisa estar parado.'; return end
+  local reabriu = G.reabrir_midi()
   local ent = achar(reaper.GetNumMIDIInputs(), reaper.GetMIDIInputName)
   local sai = achar(reaper.GetNumMIDIOutputs(), reaper.GetMIDIOutputName)
   if not ent or not sai then
@@ -107,7 +123,8 @@ function G.iniciar(ligada)
   end
   G.entrada, G.saida = ent, sai
   G.visto = reaper.MIDI_GetRecentInputEvent(0)
-  G.estado, G.pedir_em, G.partes, G.falhas = 'lendo', 0, nil, 0
+  G.estado, G.partes, G.falhas = 'lendo', nil, 0
+  G.pedir_em = reabriu and reaper.time_precise() + REABRIR or 0
 end
 
 function G.cancelar() G.estado, G.lidos = nil, {} end
