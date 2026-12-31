@@ -1,0 +1,51 @@
+@font-face{font-family:AG;font-weight:500;src:local('ITCAvantGardeStd-Md')}
+@font-face{font-family:AG;font-weight:600;src:local('ITCAvantGardeStd-Demi')}
+@font-face{font-family:AG;font-weight:700;src:local('ITCAvantGardeStd-Bold')}
+:root{--preto:#111314;--creme:#E8E3D1;--cinza:#6F6C64;--claro:#A9A69D}
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-print-color-adjust:exact}
+body{font:500 11pt/1.42 AG;color:var(--preto)}
+.p{width:210mm;height:297mm;padding:17mm 17mm 0;position:relative;overflow:hidden;break-after:page;background:var(--creme)}
+.p:last-child{break-after:auto}
+.escura{background:var(--preto);color:var(--creme)}
+.pe{position:absolute;left:17mm;right:17mm;bottom:10mm;display:flex;justify-content:space-between;align-items:center;font:600 8pt AG;letter-spacing:.12em}
+.pe img{height:9mm}
+/* título com a mistura de letras da banda */
+h1{font:400 50pt/.95 'Overused Grotesk';font-family:'OverusedGroteskRoman-Black','Overused Grotesk Roman';font-weight:900;letter-spacing:-.01em;text-transform:uppercase;margin-bottom:4mm}
+h1 b{font-weight:400}
+h1 .k{font-family:'Kodus Pixel'} h1 .g{font-family:'Grenze Gotisch';font-weight:800} h1 .r{font-family:Rosarivo}
+h1 .n{font-family:Newsreader;font-style:italic} h1 .m{font-family:'Germania One'}
+.sub{font-size:14pt;line-height:1.35;margin-bottom:7mm;max-width:160mm}
+h2{font:600 9.5pt AG;letter-spacing:.12em;text-transform:uppercase;margin:7mm 0 2.5mm}
+strong{font-weight:700}
+.passos{list-style:none;counter-reset:n}
+.passos>li{counter-increment:n;position:relative;padding:.8mm 0 3.6mm 14mm;min-height:12.5mm;font-size:12pt}
+.passos>li:before{content:counter(n);position:absolute;left:0;top:-.6mm;width:8.6mm;height:8.6mm;border-radius:50%;background:var(--preto);color:var(--creme);font:700 12pt/9mm AG;text-align:center}
+.passos small,.nota{display:block;font-size:9.6pt;line-height:1.4;color:var(--cinza);margin-top:1mm}
+kbd{font:600 .86em AG;border:.3mm solid currentColor;border-radius:1.2mm;padding:.2mm 1.8mm;white-space:nowrap}
+.bt{font:600 .84em AG;background:var(--preto);color:var(--creme);border-radius:1.2mm;padding:.5mm 2mm;white-space:nowrap}
+.caixa{background:var(--preto);color:var(--creme);border-radius:3mm;padding:5mm 6mm}
+.caixa .nota{color:var(--claro)}
+.term{background:var(--preto);color:var(--creme);border-radius:3mm;padding:4mm 6mm;font:10pt/1.5 Menlo,monospace}
+.term i{font-style:normal;color:var(--claro)}
+.print{position:relative;margin:0 0 5mm}
+.print>img{width:100%;display:block;border-radius:2.5mm}
+.c{position:absolute;width:6.4mm;height:6.4mm;margin:-3.2mm;border-radius:50%;background:var(--creme);color:var(--preto);border:.5mm solid var(--preto);box-shadow:0 0 0 .5mm var(--creme);font:700 9.5pt/5.9mm AG;text-align:center}
+.leg{list-style:none;columns:2;column-gap:9mm}
+.leg li{break-inside:avoid;padding:.6mm 0 2.6mm 9mm;position:relative;font-size:10.3pt;line-height:1.36}
+.leg li>span:first-child{position:absolute;left:0;top:.2mm;width:6mm;height:6mm;border-radius:50%;background:var(--preto);color:var(--creme);font:700 9pt/6.3mm AG;text-align:center}
+.leg.uma{columns:1}
+table{width:100%;border-collapse:collapse;font-size:10.5pt;line-height:1.35}
+td,th{text-align:left;vertical-align:top;padding:2.1mm 3mm 2.1mm 0;border-bottom:.25mm solid var(--claro)}
+th{font:600 8.5pt AG;letter-spacing:.12em;text-transform:uppercase}
+td:first-child{font-weight:700;width:34%}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:8mm}
+.papel{background:#fff;border:.25mm solid var(--claro);display:block;width:100%}
+.check{list-style:none}.check li{padding:0 0 2.6mm 8mm;position:relative}
+.check li:before{content:'';position:absolute;left:0;top:.6mm;width:4mm;height:4mm;border:.45mm solid var(--preto);border-radius:.8mm}
+.capa{padding:0;color:var(--creme);background:var(--preto)}
+.capa .foto{position:absolute;inset:0 0 auto;height:158mm;background:url(imagens/capa.jpg) 50% 0/auto 100%;filter:brightness(1.35)}
+.capa .sombra{position:absolute;inset:0;background:linear-gradient(to top,#111314 46.8%,#111314a0 56%,#11131400 70%)}
+.capa .txt{position:absolute;left:17mm;right:17mm;bottom:36mm}
+.capa h1{font-size:96pt;line-height:.9;margin-bottom:6mm}

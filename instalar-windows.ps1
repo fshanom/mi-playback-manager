@@ -1,64 +1,60 @@
-﻿# MI Playback Manager — instalação e configuração no Windows.
+﻿# MI Playback Manager: instalação no Windows. Instala ou atualiza, sem internet e sem perguntas.
 #
-# Dê duplo clique em instalar-windows.bat (ele chama este script).
-#   1. copia a extensão para a pasta Scripts do REAPER;
-#   2. com o REAPER fechado, ajusta as preferências que o show precisa (com backup do reaper.ini);
-#   3. confere ReaImGui / ReaPack / SWS;
-#   4. abre o REAPER rodando "Instalar no REAPER.lua" (registra as ações e mostra o resumo).
+# Dê duplo clique no .bat (ele chama este script).
+#   1. espera o REAPER ser fechado;
+#   2. copia a extensão para a pasta Scripts do REAPER;
+#   3. instala o ReaImGui que vem no pacote, se ainda não houver um;
+#   4. ajusta as três preferências que o show precisa (com backup do reaper.ini);
+#   5. abre o REAPER rodando "Instalar no REAPER.lua", que registra as ações e abre a janela.
 #
 # Opções (pelo .bat ou pelo PowerShell):
-#   -Recursos <pasta>   pasta de recursos do REAPER (padrão: %APPDATA%\REAPER; REAPER portátil: a pasta dele)
+#   -Recursos <pasta>    pasta de recursos do REAPER (padrão: %APPDATA%\REAPER; REAPER portátil: a pasta dele)
 #   -Reaper <reaper.exe> onde está o REAPER (padrão: procura nos lugares de sempre)
-#   -SemConfig          não mexe nas preferências do REAPER
-#   -NaoAbrir           não abre o REAPER no fim
+#   -NaoAbrir            não abre o REAPER no fim
 
 param(
   [string]$Recursos = '',
   [string]$Reaper = '',
-  [switch]$SemConfig,
   [switch]$NaoAbrir
 )
 
 $ErrorActionPreference = 'Stop'
 $Nome = 'MI Playback Manager'
 $Origem = $PSScriptRoot
-$Configurar = -not $SemConfig
 
-function Titulo($t) { Write-Host ''; Write-Host $t -ForegroundColor White }
-function Ok($t)     { Write-Host "  [ok] $t" -ForegroundColor Green }
-function Aviso($t)  { Write-Host "  [!]  $t" -ForegroundColor Yellow }
-function Erro($t)   { Write-Host "  [x]  $t" -ForegroundColor Red }
+function Ok($t)    { Write-Host "  [ok] $t" -ForegroundColor Green }
+function Aviso($t) { Write-Host "  [!]  $t" -ForegroundColor Yellow }
+function Parar($t, $ajuda) {
+  Write-Host ''
+  Write-Host "  [x] $t" -ForegroundColor Red
+  foreach ($l in $ajuda) { Write-Host "      $l" }
+  exit 1
+}
+trap {
+  Write-Host ''
+  Write-Host "  [x] A instalação parou: $($_.Exception.Message)" -ForegroundColor Red
+  Write-Host '      Tire uma foto desta janela e mande para quem enviou o pacote.'
+  exit 1
+}
 
-Write-Host "$Nome - instalação (Windows)" -ForegroundColor White
-
-# --- 1. conferências --------------------------------------------------------------------
-
-Titulo '1. Conferindo'
 $principal = Join-Path $Origem 'MI Playback Manager.lua'
 if (-not (Test-Path -LiteralPath $principal) -or -not (Test-Path -LiteralPath (Join-Path $Origem 'lib'))) {
-  Erro "Este instalador precisa estar dentro da pasta da extensão (com 'MI Playback Manager.lua' e 'lib')."
-  exit 1
+  Parar 'Faltam arquivos do pacote.' 'Extraia o zip de novo e rode o instalador de dentro da pasta que aparecer.'
 }
 $versao = (Select-String -LiteralPath $principal -Pattern '^-- @version (.+)$' | Select-Object -First 1).Matches.Groups[1].Value
-Ok "Extensão versão $versao em: $Origem"
+Write-Host ''
+Write-Host "$Nome $versao" -ForegroundColor White
+Write-Host ''
 
-if (-not $Recursos) { $Recursos = Join-Path $env:APPDATA 'REAPER' }
-$ini = Join-Path $Recursos 'reaper.ini'
-if (-not (Test-Path -LiteralPath $ini)) {
-  Erro "Não achei $ini."
-  Write-Host '    Abra o REAPER uma vez (para ele criar a pasta de recursos), feche e rode este instalador de novo.'
-  Write-Host '    REAPER portátil? Rode: instalar-windows.bat -Recursos "C:\caminho\do\REAPER portátil"'
-  exit 1
-}
-Ok "Pasta de recursos: $Recursos"
+# --- REAPER -----------------------------------------------------------------------------
 
-# acha o reaper.exe
+$padrao = -not $Recursos
+if ($padrao) { $Recursos = Join-Path $env:APPDATA 'REAPER' }
 if (-not $Reaper) {
   $candidatos = @()
-  $candidatos += (Join-Path $Recursos 'reaper.exe')               # REAPER portátil
+  if (-not $padrao) { $candidatos += (Join-Path $Recursos 'reaper.exe') }     # REAPER portátil
   try {
-    $reg = Get-Item -LiteralPath 'HKLM:\SOFTWARE\REAPER' -ErrorAction Stop
-    $dirReg = $reg.GetValue('')
+    $dirReg = (Get-Item -LiteralPath 'HKLM:\SOFTWARE\REAPER' -ErrorAction Stop).GetValue('')
     if ($dirReg) { $candidatos += (Join-Path $dirReg 'reaper.exe') }
   } catch { }
   if ($env:ProgramFiles) {
@@ -68,46 +64,84 @@ if (-not $Reaper) {
   if (${env:ProgramFiles(x86)}) { $candidatos += (Join-Path ${env:ProgramFiles(x86)} 'REAPER\reaper.exe') }
   foreach ($c in $candidatos) { if ($c -and (Test-Path -LiteralPath $c)) { $Reaper = $c; break } }
 }
-if ($Reaper -and (Test-Path -LiteralPath $Reaper)) {
-  Ok "REAPER: $Reaper"
-} else {
-  Erro 'Não achei o reaper.exe. Instale em https://www.reaper.fm (ou use -Reaper "C:\...\reaper.exe").'
-  exit 1
+if (-not $Reaper -or -not (Test-Path -LiteralPath $Reaper)) {
+  Start-Process 'https://www.reaper.fm/download.php'
+  Parar 'O REAPER não está instalado.' 'Baixe em reaper.fm/download.php (Windows 64-bit), instale e rode este instalador de novo.'
+}
+$vReaper = (Get-Item -LiteralPath $Reaper).VersionInfo
+if ($vReaper.FileMajorPart -gt 0 -and $vReaper.FileMajorPart -lt 7) {
+  Parar "O REAPER deste computador é o $($vReaper.FileMajorPart). Precisa ser o 7 ou mais novo." 'Atualize em reaper.fm/download.php e rode este instalador de novo.'
+}
+
+# 0x8664 = programa de 64 bits; o ReaImGui do pacote é de 64 bits
+$f = [System.IO.File]::OpenRead($Reaper)
+try {
+  $leitor = New-Object System.IO.BinaryReader($f)
+  $f.Position = 0x3C
+  $f.Position = $leitor.ReadInt32() + 4
+  $maquina = $leitor.ReadUInt16()
+} finally { $f.Dispose() }
+if ($maquina -ne 0x8664) {
+  Parar 'Este REAPER não é o de 64 bits (x64).' 'Instale o "Windows 64-bit" de reaper.fm/download.php e rode este instalador de novo.'
 }
 
 function ReaperAberto { [bool](Get-Process -Name 'reaper' -ErrorAction SilentlyContinue) }
-
-if ($Configurar -and (ReaperAberto)) {
-  Aviso 'O REAPER está aberto. Para ajustar as preferências ele precisa estar fechado'
-  Write-Host '    (o REAPER regrava as preferências ao fechar).'
-  while (ReaperAberto) {
-    $r = Read-Host '    Salve o projeto, feche o REAPER e aperte Enter (ou digite p para pular as preferências)'
-    if ($r -eq 'p' -or $r -eq 'P') { $Configurar = $false; break }
-  }
-  if (-not $Configurar) {
-    Aviso 'Preferências puladas: o REAPER vai oferecer ajustar (precisa do SWS) ou a checagem da janela avisa.'
-  }
+if (ReaperAberto) {
+  Aviso 'Salve o projeto e feche o REAPER. A instalação continua sozinha.'
+  while (ReaperAberto) { Start-Sleep -Seconds 1 }
+  Start-Sleep -Seconds 1        # ele grava as preferências ao sair
 }
+Ok 'REAPER encontrado'
 
-# --- 2. copiar ------------------------------------------------------------------------------
+# --- extensão ------------------------------------------------------------------------------
 
-Titulo '2. Copiando a extensão'
-$dest = Join-Path $Recursos ("Scripts\" + $Nome)
-$origemReal = (Resolve-Path -LiteralPath $Origem).Path.TrimEnd('\')
-$destReal = if (Test-Path -LiteralPath $dest) { (Resolve-Path -LiteralPath $dest).Path.TrimEnd('\') } else { '' }
-if ($origemReal -ieq $destReal) {
-  Ok 'Já está rodando da pasta instalada; nada a copiar.'
+$scripts = Join-Path $Recursos 'Scripts'
+$plug = Join-Path $Recursos 'UserPlugins'
+New-Item -ItemType Directory -Force -Path $scripts, $plug | Out-Null
+$dest = Join-Path $scripts $Nome
+$destReal = if (Test-Path -LiteralPath $dest) { (Resolve-Path -LiteralPath $dest).Path } else { '' }
+if ((Resolve-Path -LiteralPath $Origem).Path -ne $destReal) {
+  # copia ao lado e só depois troca: se a cópia falhar, a versão instalada continua inteira
+  $nova = "$dest.nova"
+  if (Test-Path -LiteralPath $nova) { Remove-Item -LiteralPath $nova -Recurse -Force }
+  New-Item -ItemType Directory -Path $nova | Out-Null
+  Get-ChildItem -LiteralPath $Origem -Force |
+    Where-Object { @('.git', '.DS_Store', 'dist', 'extensoes', 'testes') -notcontains $_.Name } |
+    ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $nova -Recurse -Force }
+  if ($destReal) { Remove-Item -LiteralPath $dest -Recurse -Force }
+  Move-Item -LiteralPath $nova -Destination $dest
+}
+Ok 'Extensão copiada'
+
+# --- ReaImGui --------------------------------------------------------------------------------
+
+$ext = Join-Path $Origem 'extensoes'
+$api = Join-Path $scripts 'ReaTeam Extensions\API'      # onde o ReaImGui procura o imgui.lua
+if (Get-ChildItem -Path $plug -Filter 'reaper_imgui*.dll' -ErrorAction SilentlyContinue) {
+  Ok 'ReaImGui já estava instalado'
 } else {
-  # /MIR espelha (tira arquivos de versões antigas); códigos < 8 do robocopy são sucesso
-  & robocopy $Origem $dest /MIR /XD .git dist /XF .DS_Store resultado.txt /NFL /NDL /NJH /NJS /NP | Out-Null
-  if ($LASTEXITCODE -ge 8) { Erro "Falhou ao copiar para $dest (robocopy $LASTEXITCODE)"; exit 1 }
-  Ok "Copiado para: $dest"
+  $dll = 'reaper_imgui-x64.dll'
+  $deDll = Join-Path $ext $dll
+  $certo = Get-Content -LiteralPath (Join-Path $ext 'SHA256SUMS') | Where-Object { $_.EndsWith(" $dll") } | ForEach-Object { $_.Split(' ')[0] }
+  if (-not (Test-Path -LiteralPath $deDll) -or (Get-FileHash -LiteralPath $deDll -Algorithm SHA256).Hash -ne $certo) {
+    Parar 'O arquivo do ReaImGui falta ou está danificado.' 'Baixe o pacote de novo.'
+  }
+  Copy-Item -LiteralPath $deDll -Destination $plug
+  Ok 'ReaImGui instalado'
+}
+if (-not (Test-Path -LiteralPath (Join-Path $api 'imgui.lua'))) {
+  New-Item -ItemType Directory -Force -Path $api | Out-Null
+  Copy-Item -LiteralPath (Join-Path $ext 'imgui.lua') -Destination $api
 }
 
-# --- 3. preferências ---------------------------------------------------------------------------
+# --- preferências ------------------------------------------------------------------------------
 
-Titulo '3. Preferências do REAPER'
-if ($Configurar) {
+$ini = Join-Path $Recursos 'reaper.ini'
+if (-not (Test-Path -LiteralPath $ini)) {
+  # REAPER nunca aberto: ele completa o resto na primeira vez
+  [System.IO.File]::WriteAllText($ini, "[REAPER]`r`nstopendofloop=1`r`nsmoothseek=3`r`naudiocloseinactive=0`r`n", [System.Text.Encoding]::ASCII)
+  Ok 'Preferências do show ajustadas'
+} else {
   # Latin-1 lê e grava byte a byte: nada no reaper.ini muda além das três chaves.
   $enc = [System.Text.Encoding]::GetEncoding(28591)
   $linhas = [System.IO.File]::ReadAllLines($ini, $enc)
@@ -152,47 +186,26 @@ if ($Configurar) {
   }
   FechaSecao
   if ($mudadas.Count -eq 0 -and $criadas.Count -eq 0) {
-    Ok 'Já estava tudo certo (stopendofloop, smoothseek, audiocloseinactive).'
+    Ok 'Preferências do show já estavam certas'
   } else {
-    $backup = "$ini.antes-mi-playback-" + (Get-Date -Format 'yyyyMMdd-HHmmss')
-    $n = 1; while (Test-Path -LiteralPath $backup) { $backup = "$ini.antes-mi-playback-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + "-$n"; $n++ }
+    # backup só quando muda algo, com nome que nunca sobrescreve um backup anterior
+    $base = "$ini.antes-mi-playback-" + (Get-Date -Format 'yyyyMMdd-HHmmss')
+    $backup = $base
+    $n = 1; while (Test-Path -LiteralPath $backup) { $backup = "$base-$n"; $n++ }
     Copy-Item -LiteralPath $ini -Destination $backup
     [System.IO.File]::WriteAllLines($ini, $saida, $enc)
-    if ($mudadas.Count) { Ok ('Ajustado: ' + ($mudadas -join ' ')) }
-    if ($criadas.Count) { Ok ('Criado: ' + ($criadas -join ' ')) }
-    Ok "Backup do reaper.ini anterior: $backup"
+    Ok "Preferências do show ajustadas (cópia da anterior: $(Split-Path -Leaf $backup))"
   }
-} else {
-  Aviso 'Pulado.'
 }
 
-# --- 4. dependências ------------------------------------------------------------------------------
+# --- abrir o REAPER ------------------------------------------------------------------------------
 
-Titulo '4. Extensões'
-$plug = Join-Path $Recursos 'UserPlugins'
-function Tem($padrao) { [bool](Get-ChildItem -Path $plug -Filter $padrao -ErrorAction SilentlyContinue) }
-if (Tem 'reaper_imgui*.dll') { Ok 'ReaImGui' }
-else { Erro 'ReaImGui não instalado (obrigatório). O REAPER vai abrir o ReaPack para você instalar.' }
-if (Tem 'reaper_reapack*.dll') { Ok 'ReaPack' }
-else { Aviso "ReaPack não instalado: baixe em https://reapack.com e coloque em $plug" }
-if (Tem 'reaper_sws*.dll') { Ok 'SWS (opcional)' }
-else { Aviso 'SWS não instalado (opcional): https://www.sws-extension.org' }
-
-# --- 5. abrir o REAPER ------------------------------------------------------------------------------
-
-Titulo '5. Registrando no REAPER'
 $instalador = Join-Path $dest 'Instalar no REAPER.lua'
+Write-Host ''
 if ($NaoAbrir) {
-  Aviso "Pulado (-NaoAbrir). No REAPER: Actions > New action > Load ReaScript > `"$instalador`"."
-} elseif (ReaperAberto) {
-  Start-Process -FilePath $Reaper -ArgumentList @('-nonewinst', "`"$instalador`"")
-  Ok 'Mandei o REAPER aberto rodar o instalador. Responda as janelas que ele mostrar.'
+  Write-Host "Pronto. No REAPER, rode uma vez: $instalador" -ForegroundColor White
 } else {
-  Start-Process -FilePath $Reaper -ArgumentList @("`"$instalador`"")
-  Ok 'Abrindo o REAPER com o instalador. Responda as janelas que ele mostrar.'
+  Start-Process -FilePath $Reaper -ArgumentList "`"$instalador`""
+  Write-Host 'Pronto. O REAPER está abrindo com o MI Playback Manager.' -ForegroundColor White
 }
-
-Titulo 'Pronto.'
-Write-Host '  No REAPER, procure "MI Playback" na lista de ações (Actions) para abrir a janela.'
-Write-Host '  Passo a passo completo: INSTALAR-WINDOWS.md'
 exit 0

@@ -1,0 +1,6 @@
+ReaImGui 0.9.3.3, de Christian Fillion (cfillion), sem nenhuma mudança.
+Licença: GNU LGPL versão 3 ou mais nova (https://www.gnu.org/licenses/lgpl-3.0.html).
+Código-fonte e arquivos originais: https://github.com/cfillion/reaimgui/releases/tag/v0.9.3.3
+
+É o que desenha as janelas do MI Playback Manager dentro do REAPER.
+O instalador confere cada arquivo pela lista SHA256SUMS antes de copiar.

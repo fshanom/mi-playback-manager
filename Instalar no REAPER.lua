@@ -1,13 +1,12 @@
--- Instala e configura o MI Playback Manager dentro do REAPER (Mac e Windows).
+-- Termina a instalação do MI Playback Manager dentro do REAPER (Mac e Windows).
 --
--- Os instaladores instalar-mac.command / instalar-windows.bat copiam a extensão e abrem
--- este script no REAPER. Também dá para rodar na mão: Actions > Show action list >
--- New action > Load ReaScript... > este arquivo > Run. Pode rodar de novo sem problema.
+-- Os instaladores instalar-mac.command / instalar-windows.bat copiam tudo e abrem este script no
+-- REAPER. Também dá para rodar na mão: Actions > Show action list > New action >
+-- Load ReaScript... > este arquivo > Run. Pode rodar de novo sem problema.
 --
--- 1. registra a janela e as ações avulsas na lista de ações;
--- 2. confere ReaImGui (obrigatório), ReaPack e SWS;
--- 3. oferece as configurações do REAPER que o show precisa;
--- 4. oferece abrir a janela.
+-- 1. registra as janelas e as ações avulsas na lista de ações;
+-- 2. confere o ReaImGui e as preferências que o show precisa;
+-- 3. abre a janela. Só pergunta ou avisa se faltar alguma coisa.
 
 local NOME = 'MI Playback Manager'
 local DIR = debug.getinfo(1, 'S').source:match('^@(.*[/\\])')
@@ -24,24 +23,17 @@ while true do
   i = i + 1
 end
 
-local id_janela, registradas, falharam = 0, 0, {}
+local id_janela, falharam = 0, {}
 for k, caminho in ipairs(scripts) do
   local id = reaper.AddRemoveReaScript(true, 0, caminho, k == #scripts)
   if id ~= 0 then
-    registradas = registradas + 1
     if k == 1 then id_janela = id end
   else
     falharam[#falharam + 1] = caminho:match('([^/\\]+)%.lua$')
   end
 end
 
--- 2. dependências ---------------------------------------------------------------------
-
-local tem_imgui = reaper.ImGui_GetBuiltinPath ~= nil
-local tem_reapack = reaper.ReaPack_BrowsePackages ~= nil
-local tem_sws = reaper.CF_GetSWSVersion ~= nil
-
--- 3. configurações ----------------------------------------------------------------------
+-- 2. preferências ----------------------------------------------------------------------
 
 local function ler(nome)
   if reaper.SNM_GetIntConfigVar then
@@ -87,48 +79,38 @@ for _, a in ipairs(AJUSTES) do
 end
 
 local linhas_config = {}
-if #pendentes == 0 then
-  linhas_config[1] = 'Configurações do REAPER: tudo certo para o show.'
-elseif reaper.SNM_SetIntConfigVar then
+if #pendentes > 0 and reaper.SNM_SetIntConfigVar then
   local lista = {}
   for _, a in ipairs(pendentes) do lista[#lista + 1] = '• ' .. a.texto end
   local r = reaper.MB('Para as transições do show funcionarem, o REAPER precisa destas configurações:\n\n'
     .. table.concat(lista, '\n') .. '\n\nAplicar agora?', NOME, 4)
   if r == 6 then
     for _, a in ipairs(pendentes) do reaper.SNM_SetIntConfigVar(a.nome, a.novo(a.atual)) end
-    linhas_config[1] = 'Configurações do REAPER aplicadas (' .. #pendentes .. ').'
+    pendentes = {}
   else
     linhas_config[1] = 'Configurações NÃO aplicadas. A checagem da janela vai avisar.'
   end
-else
+elseif #pendentes > 0 then
   linhas_config[1] = 'Ajuste estas configurações (sem o SWS não dá para mudar por aqui):'
   for _, a in ipairs(pendentes) do linhas_config[#linhas_config + 1] = '• ' .. a.onde end
 end
 
--- 4. resumo -------------------------------------------------------------------------------
+-- 3. abre a janela, ou diz o que falta ------------------------------------------------------
 
-local msg = {}
-msg[#msg + 1] = ('%d ações registradas na lista de ações (procure por "MI Playback" e "MI Pedalboard").'):format(registradas)
-if #falharam > 0 then msg[#msg + 1] = 'Não registrou: ' .. table.concat(falharam, ', ') end
-msg[#msg + 1] = ''
-msg[#msg + 1] = table.concat(linhas_config, '\n')
-msg[#msg + 1] = ''
-msg[#msg + 1] = 'ReaImGui (obrigatório): ' .. (tem_imgui and 'ok' or 'FALTA')
-msg[#msg + 1] = 'ReaPack: ' .. (tem_reapack and 'ok' or 'falta')
-msg[#msg + 1] = 'SWS (opcional): ' .. (tem_sws and 'ok' or 'falta')
+local problemas = {}
+if #falharam > 0 then problemas[#problemas + 1] = 'Não entrou na lista de ações: ' .. table.concat(falharam, ', ') end
+if #pendentes > 0 then problemas[#problemas + 1] = table.concat(linhas_config, '\n') end
 
-if tem_imgui then
-  local r = reaper.MB(table.concat(msg, '\n') .. '\n\nAbrir o MI Playback Manager agora?', NOME, 4)
-  if r == 6 and id_janela ~= 0 then reaper.Main_OnCommand(id_janela, 0) end
-elseif tem_reapack then
-  reaper.MB(table.concat(msg, '\n') .. '\n\nFalta o ReaImGui. Vou abrir o ReaPack já buscando por ele:\n'
-    .. 'clique com o botão direito em "ReaImGui: ReaScript binding for Dear ImGui" > Install,\n'
-    .. 'depois Apply, e reinicie o REAPER.', NOME, 0)
-  reaper.ReaPack_BrowsePackages('ReaImGui')
-else
-  reaper.MB(table.concat(msg, '\n') .. '\n\nFalta o ReaPack (e com ele o ReaImGui).\n'
-    .. '1. Baixe o ReaPack em https://reapack.com e coloque o arquivo na pasta UserPlugins\n'
-    .. '   (Options > Show REAPER resource path in explorer/finder).\n'
-    .. '2. Reinicie o REAPER, abra Extensions > ReaPack > Browse packages, instale o "ReaImGui".\n'
-    .. '3. Rode este instalador de novo.', NOME, 0)
+if not reaper.ImGui_GetBuiltinPath then
+  problemas[#problemas + 1] = reaper.ImGui_GetVersion
+    and 'O ReaImGui deste REAPER é antigo. Atualize em Extensions > ReaPack > Synchronize packages e reinicie o REAPER.'
+    or 'O ReaImGui não carregou. Feche o REAPER e rode o instalador do pacote de novo.'
+  reaper.MB(table.concat(problemas, '\n\n'), NOME, 0)
+  return
 end
+if #problemas > 0 then reaper.MB(table.concat(problemas, '\n\n'), NOME, 0) end
+
+-- rodar a ação com a janela aberta a fecharia
+local vivo = tonumber(reaper.GetExtState('MI_PLAYBACK', 'vivo'))
+local aberta = vivo and math.abs(reaper.time_precise() - vivo) < 2
+if id_janela ~= 0 and not aberta then reaper.Main_OnCommand(id_janela, 0) end

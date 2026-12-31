@@ -3,3 +3,6 @@
 testes/resultado.txt
 # zip gerado pelo empacotar.sh
 dist/
+# ReaImGui que vai no pacote (binários; ver empacotar.sh)
+extensoes/*.dylib
+extensoes/*.dll

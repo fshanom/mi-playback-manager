@@ -439,10 +439,10 @@ local function transporte()
   local tocando = M.tocando and not M.fora_do_set
   local tem_atual = M.idx_atual() ~= nil
 
-  botao_transporte('anterior', '‹  ANTERIOR', u, h, {
+  botao_transporte('anterior', '<  ANTERIOR', u, h, {
     nome = 'ANTERIOR', acao = M.anterior,
-    dica = tocando and 'Muda a próxima música para a anterior (o show não para).  [←]'
-      or 'Volta uma música e deixa no começo dela.  [←]',
+    dica = tocando and 'Muda a próxima música para a anterior (o show não para).  [seta para a esquerda]'
+      or 'Volta uma música e deixa no começo dela.  [seta para a esquerda]',
   })
   ImGui.SameLine(ctx, 0, esp)
 
@@ -483,10 +483,10 @@ local function transporte()
   })
   ImGui.SameLine(ctx, 0, esp)
 
-  botao_transporte('proxima', 'PRÓXIMA  ›', u, h, {
+  botao_transporte('proxima', 'PRÓXIMA  >', u, h, {
     nome = 'PRÓXIMA', acao = M.proxima,
-    dica = tocando and 'Muda qual música vem depois (o show não para).  [→]'
-      or 'Avança uma música e deixa no começo dela.  [→]',
+    dica = tocando and 'Muda qual música vem depois (o show não para).  [seta para a direita]'
+      or 'Avança uma música e deixa no começo dela.  [seta para a direita]',
   })
 end
 
@@ -681,7 +681,7 @@ local function tela_show()
   avisos(UI.checagem, true)
   rodape_show()
   ImGui.PushFont(ctx, F.rotulo)
-  ImGui.TextColored(ctx, C.cinza_e, 'ESPAÇO play / pause  ·  HOME do começo  ·  ESC parar  ·  ← → anterior / próxima  ·  L loop  ·  botão direito num botão: MIDI  ·  clique numa música: tocando, vira a próxima; parado, vira a atual')
+  ImGui.TextColored(ctx, C.cinza_e, 'ESPAÇO play / pause  ·  HOME do começo  ·  ESC parar  ·  SETAS anterior / próxima  ·  L loop  ·  botão direito num botão: MIDI  ·  clique numa música: tocando, vira a próxima; parado, vira a atual')
   ImGui.PopFont(ctx)
 end
 
@@ -1088,7 +1088,7 @@ local function tela_montar(sl)
   if pdf_msg and reaper.time_precise() > pdf_msg.ate then pdf_msg = nil end
   local _, h = ImGui.GetContentRegionAvail(ctx)
   local h_nota = U.clamp(h * 0.16, 62, 110)   -- 62: cabem AFINAÇÃO e DROP
-  local rodape = 96 + n_av * 26 + h_nota + 34
+  local rodape = 96 + math.max(n_av, 1) * 26 + h_nota + 34      -- sem aviso, a linha 'Checagem ok'
   tabela_setlist(sl, math.max(90, h - rodape))
   painel_anotacoes(h_nota)
   ImGui.Spacing(ctx)

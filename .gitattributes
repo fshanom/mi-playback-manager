@@ -7,6 +7,10 @@ CLAUDE.md export-ignore
 INTEGRACAO-MI-SHOW.md export-ignore
 PROTOCOLO-MI-SHOW.md export-ignore
 testes export-ignore
+documentos export-ignore
+INSTALAR-MAC.md export-ignore
+INSTALAR-WINDOWS.md export-ignore
+README.md export-ignore
 empacotar.sh export-ignore
 .gitignore export-ignore
 .gitattributes export-ignore

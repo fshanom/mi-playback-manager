@@ -1,0 +1,58 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>MI Playback Manager: como instalar</title><link rel="stylesheet" href="guia.css">
+<section class="p">
+<h1>N<b class="r">o</b> M<b class="k">a</b><b class="g">c</b></h1>
+<p class="sub">São três passos. Precisa só do REAPER 7 ou mais novo, que se baixa em <strong>reaper.fm</strong>. O resto já vem no pacote.</p>
+<ol class="passos">
+<li><strong>Abra o zip com dois cliques.</strong> Aparece a pasta <strong>MI Playback Manager v0.9.0</strong>.</li>
+<li><strong>Salve o projeto e feche o REAPER</strong> <kbd>⌘ Q</kbd></li>
+<li><strong>Abra o Terminal.</strong> Aperte <kbd>⌘ Espaço</kbd>, digite <strong>Terminal</strong> e aperte <kbd>Enter</kbd>. Nele:
+<div class="term" style="margin:3mm 0 3mm"><i>1.</i> digite <b>bash</b> e um espaço<br><i>2.</i> arraste o arquivo <b>Instalar no Mac</b> para dentro da janela<br><i>3.</i> aperte <b>Enter</b></div>
+<small>Se o Mac perguntar se o Terminal pode acessar a pasta, clique em OK.</small></li>
+</ol>
+<h2 style="margin-top:2mm">É isto que aparece</h2>
+<div class="term"><b>MI Playback Manager 0.9.0</b><br><br>&nbsp; ✓ REAPER 7.66<br>&nbsp; ✓ Extensão copiada<br>&nbsp; ✓ ReaImGui instalado<br>&nbsp; ✓ Preferências do show ajustadas<br><br><b>Pronto.</b> O REAPER está abrindo com o MI Playback Manager.</div>
+<p class="nota" style="margin-top:3mm">O REAPER abre sozinho, já com a janela do MI Playback. Se ele for novo no computador, pode perguntar antes pela placa de som: clique em Yes, escolha a sua e dê OK.</p>
+<h2>Por que não dar dois cliques?</h2>
+<p style="font-size:10.5pt">Porque o Mac bloqueia programas baixados que não têm o registro da Apple, e este não tem. Pelo Terminal ele roda direto. Se preferir os dois cliques: depois do aviso, vá em <strong>Ajustes do Sistema &gt; Privacidade e Segurança</strong>, role até o fim e clique em <strong>Abrir Mesmo Assim</strong>.</p>
+<div class="pe"><img src="imagens/selo-preto.svg"><span>1/3</span></div>
+</section>
+<section class="p">
+<h1>N<b class="r">o</b> <b class="m">W</b>i<b class="n">n</b>d<b class="k">o</b>ws</h1>
+<p class="sub">São três passos. Precisa só do REAPER 7 ou mais novo, de 64 bits, que se baixa em <strong>reaper.fm</strong>. O resto já vem no pacote.</p>
+<ol class="passos">
+<li><strong>Extraia o zip.</strong> Botão direito nele &gt; <strong>Extrair tudo</strong> &gt; <strong>Extrair</strong>.<small>Abra a pasta que aparece, e a que está dentro dela, até ver os instaladores. Sem extrair, não funciona.</small></li>
+<li><strong>Salve o projeto e feche o REAPER.</strong></li>
+<li><strong>Dê dois cliques em <span class="bt">Instalar no Windows</span></strong><small>Apareceu a tela azul “O Windows protegeu o computador”? Clique em <strong>Mais informações</strong> e depois em <strong>Executar assim mesmo</strong>.</small></li>
+</ol>
+<h2 style="margin-top:4mm">É isto que aparece</h2>
+<div class="term"><b>MI Playback Manager 0.9.0</b><br><br>&nbsp; [ok] REAPER encontrado<br>&nbsp; [ok] Extensão copiada<br>&nbsp; [ok] ReaImGui instalado<br>&nbsp; [ok] Preferências do show ajustadas<br><br><b>Pronto. O REAPER está abrindo com o MI Playback Manager.</b></div>
+<p class="nota" style="margin-top:3mm">O REAPER abre sozinho, já com a janela do MI Playback. Se ele for novo no computador, pode perguntar antes pela placa de som: clique em Yes, escolha a sua e dê OK. Depois, aperte qualquer tecla para fechar a janela preta.</p>
+<h2>REAPER portátil (num pendrive, por exemplo)</h2>
+<p style="font-size:10.5pt">Na pasta extraída, clique na barra de endereço, digite <strong>cmd</strong> e aperte <kbd>Enter</kbd>. Na janela preta, escreva, com o caminho da pasta do seu REAPER:</p>
+<div class="term" style="margin-top:3mm">"Instalar no Windows.bat" -Recursos "D:\REAPER"</div>
+<div class="pe"><img src="imagens/selo-preto.svg"><span>2/3</span></div>
+</section>
+<section class="p">
+<h1><b class="g">D</b>ep<b class="k">o</b><b class="n">i</b><b class="m">s</b></h1>
+<h2 style="margin-top:3mm">Para abrir de novo</h2>
+<ol class="passos">
+<li>No REAPER, menu <strong>Actions &gt; Show action list</strong>.</li>
+<li>Busque <strong>MI Playback Manager</strong> e dê dois cliques. Rodar de novo fecha a janela.</li>
+<li>Para abrir com uma tecla: na mesma lista, selecione a ação, clique em <strong>Add</strong>, aperte a tecla e confirme.</li>
+</ol>
+<h2 style="margin-top:3mm">Para atualizar</h2>
+<p>Rode o instalador da versão nova, do mesmo jeito. Os setlists, que ficam dentro dos projetos, e os botões do controlador continuam. Depois de instalar, pode apagar o zip e a pasta.</p>
+<h2>Se algo não der certo</h2>
+<table>
+<tr><td>A instalação fica esperando</td><td>O REAPER ainda está aberto. Feche e ela continua sozinha.</td></tr>
+<tr><td>“O REAPER não está instalado”</td><td>Baixe em reaper.fm/download.php, instale e rode o instalador de novo.</td></tr>
+<tr><td>“Faltam arquivos do pacote”</td><td>Extraia o zip de novo e rode o instalador de dentro da pasta, sem mudar nada de lugar.</td></tr>
+<tr><td>“O ReaImGui não carregou”</td><td>Feche o REAPER e rode o instalador de novo.</td></tr>
+<tr><td>A janela não apareceu</td><td>Abra pela lista de ações, como acima.</td></tr>
+<tr><td>A letra da janela é outra</td><td>Falta a fonte da banda, a ITC Avant Garde. Tudo funciona igual sem ela.</td></tr>
+</table>
+<h2>O que o instalador muda</h2>
+<p style="font-size:10.5pt">Ele põe o programa na pasta <strong>Scripts</strong> do REAPER e o ReaImGui, que desenha as janelas, em <strong>UserPlugins</strong>. Também liga três preferências que fazem as músicas pararem e emendarem na hora certa. Antes, guarda uma cópia das suas, no arquivo <strong>reaper.ini.antes-mi-playback</strong>.</p>
+<div class="caixa" style="margin-top:8mm"><strong>Instalou?</strong> Agora abra o <strong>2 - Como usar.pdf</strong> e monte o primeiro set.</div>
+<div class="pe"><img src="imagens/selo-preto.svg"><span>3/3</span></div>
+</section></html>
