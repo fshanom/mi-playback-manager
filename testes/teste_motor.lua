@@ -947,6 +947,74 @@ do
     'item sem região vai com qn nulo e não é a próxima')
 end
 
+secao('Anotações e folha em PDF')
+do
+  local c = cenario({ { 'Chuva de Tinta', 'segue' }, { 'Suspiro de Jó' }, { 'Movediça', pular = true } }, MS)
+  c.sl.itens[1].nota = 'Trocar (guitarra) \\ Ré\n' .. ('ã'):rep(400)
+  c.D.marcar(); c.rodar(0.5)
+  local r = receber(c)
+  local nota = r.setlists[#r.setlists].itens[1].nota
+  ok(utf8.len(nota) == 300 and not nota:find('\n') and nota:find('Ré / ã', 1, true), 'MI Show recebe a nota numa linha, até 300')
+
+  local PDF, Folha = c.req('pdf'), c.req('folha')
+  ok(PDF.codificar('Jo\u{301} c\u{327}a – ♭ 🎸') == 'J\xF3 \xE7a \x96 b ?', 'acentos juntos, soltos e fora da fonte')
+  local cabem = true
+  for _, l in ipairs(PDF.quebrar(('palavra '):rep(60) .. ('x'):rep(300), 11, 200)) do
+    if #l > 60 then cabem = false end
+  end
+  ok(cabem, 'linha longa e palavra gigante quebram')
+
+  local function xref_ok(b)
+    local n = 0
+    for ini in b:match('xref\n.*'):gmatch('(%d%d%d%d%d%d%d%d%d%d) 00000 n') do
+      n = n + 1
+      if b:sub(ini + 1, ini + #tostring(n) + 6) ~= n .. ' 0 obj' then return false end
+    end
+    return n > 0 and b:sub(tonumber(b:match('startxref\n(%d+)')) + 1):sub(1, 4) == 'xref'
+  end
+  local b = Folha.montar(c.sl)
+  ok(xref_ok(b), 'índice do PDF aponta para os objetos')
+  ok(b:find('Trocar \\(guitarra\\) \\\\ R\xE9', 1, true), 'parênteses e barra escapados')
+  ok(not b:find('(PAUSA)', 1, true), 'emenda e última não têm pausa')
+  c.sl.itens[3].pular = false; c.sl.itens[2].nota_pausa = 'Falar do disco'
+  b = Folha.montar(c.sl)
+  ok(select(2, b:gsub('%(PAUSA%)', '')) == 1 and b:find('(Falar do disco)', 1, true) and b:find('(0:15)', 1, true),
+    'pausa entre as músicas, com tempo e anotação')
+  c.sl.itens[1].afinacao, c.sl.itens[1].drop, c.sl.itens[2].drop = 'Drop D', 2, 1
+  b = Folha.montar(c.sl)
+  ok(b:find('(Afina\xE7\xE3o Drop D  \xB7  Drop 2 semitons)', 1, true) and b:find('(Drop 1 semitom)', 1, true)
+    and select(2, b:gsub('semito', '')) == 2, 'afinação e drop no PDF, só em quem tem')
+  local palco = Folha.montar(c.sl, 'palco')
+  ok(xref_ok(palco) and palco:find('/Count 1 ', 1, true) and palco:find('(DROP D)', 1, true)
+    and palco:find('(CHUVA DE TINTA)', 1, true) and palco:find('(Falar do disco)', 1, true)
+    and not palco:find('BPM', 1, true), 'palco: uma folha, com afinação e fala, sem BPM')
+  c.sl.onde, c.sl.data = 'Garagem Bar', '17/01/2027'
+  ok(Folha.montar(c.sl):find('(Garagem Bar  \xB7  17/01/2027)', 1, true)
+    and Folha.montar(c.sl, 'palco'):find('(Garagem Bar  \xB7  17/01/2027)', 1, true), 'local e data nas duas folhas')
+  c.sl.data = ''
+  ok(c.D.onde_e_quando(c.sl) == 'Garagem Bar', 'só o local, sem ponto sobrando')
+  ok(PDF.usar_fontes({ normal = '/nao/existe' }) == false and xref_ok(Folha.montar(c.sl)), 'sem a fonte da banda, sai em Helvetica')
+  c.D.dados = { ativo = 'x', setlists = { c.sl } }
+  local novo = c.D.item_da_regiao(c.Rg.por_nome['Chuva de Tinta'])
+  ok(novo.afinacao == 'Drop D' and novo.drop == 2, 'a mesma música em outro ponto já vem com afinação e drop')
+  novo = c.D.item_da_regiao(c.Rg.por_nome['Anestesiado'])
+  ok(novo.afinacao == '' and novo.drop == 0 and c.D.som(novo) == '', 'música sem afinação fica vazia')
+  c.sl.itens[2].pausa = 0
+  ok(c.M.tem_pausa(2), 'pausa zerada continua se tem anotação')
+  c.sl.itens[2].nota_pausa = ''
+  ok(not c.M.tem_pausa(2), 'pausa zerada e sem anotação some')
+  c.sl.itens[2].nota_pausa = ('fala\n'):rep(150)
+  ok(xref_ok(Folha.montar(c.sl)), 'fala maior que uma folha continua na próxima')
+  c.sl.itens[2].nota_pausa = ('fala longa '):rep(900)
+  palco = Folha.montar(c.sl, 'palco')
+  ok(xref_ok(palco) and not palco:find('/Count 1 ', 1, true), 'palco: o que não cabe continua em outra folha')
+  c.sl.itens[2].nota = ('linha de anotação\n'):rep(150)
+  b = Folha.montar(c.sl)
+  ok(xref_ok(b) and tonumber(b:match('/Count (%d+)')) >= 3, 'anotação maior que uma folha continua na próxima')
+  c.sl.itens = {}; c.M.definir(c.sl)
+  ok(xref_ok(Folha.montar(c.sl)) and xref_ok(Folha.montar(c.sl, 'palco')), 'setlist vazio não quebra')
+end
+
 local f = io.open(SAIDA, 'w')
 f:write(('%d testes, %d falhas\n'):format(total, falhas))
 f:write(table.concat(linhas, '\n'), '\n')

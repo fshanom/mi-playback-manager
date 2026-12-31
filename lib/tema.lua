@@ -42,6 +42,8 @@ local function arquivo(nome)
   return nil
 end
 
+T.arquivo_fonte = arquivo   -- caminho da fonte instalada, ou nil
+
 local RAIZ = debug.getinfo(1, 'S').source:match('^@(.*[/\\])lib[/\\]') or ''
 
 -- O selo da banda, anexado ao contexto (nil se o arquivo faltar: a tela fica só com o texto).

@@ -38,7 +38,7 @@ encaixada num docker do REAPER (arraste pela aba).
 - **Regiões do projeto** (à esquerda): duplo clique adiciona no fim; arrastar põe na posição.
   *Adicionar as que faltam* põe todas, na ordem da timeline.
 - **Setlist** (à direita): arraste as músicas para mudar a ordem. Botão direito numa música:
-  ir para a região, subir/descer, repetir, nota (ex.: "troca de guitarra"), remover.
+  ir para a região, subir/descer, repetir, anotações, remover.
 - **No fim:** *Para* (o REAPER para no fim e espera o GO) ou *Emenda* (entra direto no
   começo da próxima, sem silêncio, mesmo que as regiões estejam longe na timeline).
 - **Pausa:** tempo previsto depois de uma música que para (fala, afinação). Cinza = pausa
@@ -46,7 +46,24 @@ encaixada num docker do REAPER (arraste pela aba).
 - **Loop:** a música começa em loop e repete a região até você soltar.
 - **Pular:** fica no setlist mas não toca e não conta na duração (bom para "se der tempo").
 - **Alvo:** quanto o set precisa durar. A tela mostra quanto passa ou sobra.
-- Vários setlists por projeto (menu `···`): novo, duplicar, copiar como texto, excluir.
+- **Anotações:** clique numa música e escreva no campo embaixo da tabela, em quantas linhas quiser
+  (ex.: "troca de guitarra"). A barrinha ao lado do nome mostra quais têm anotação. Elas aparecem
+  também na tela SHOW e no PDF.
+- **Local e data:** embaixo do nome do setlist, em texto livre. Cada setlist tem os seus, e eles saem no topo dos PDFs.
+- **Afinação e drop:** ao lado das anotações da música. *Drop* é quantos semitons o pedal desce (0 = sem drop).
+  Aparecem no SHOW, também para a próxima música, e no PDF. Pôr a mesma música em outro setlist do projeto já
+  traz os dois; depois disso, cada setlist tem os seus.
+- **Pausas:** cada pausa aparece numa linha própria entre as músicas, com o tempo dela. Clique nela para anotar
+  falas, afinação etc. No SHOW, a anotação fica no painel principal enquanto a próxima música espera o play.
+- **Exportar PDF:** duas versões em A4, que ficam na pasta do projeto e abrem sozinhas.
+  - *Palco (compacto):* letra grande, com as músicas, a afinação e o drop em destaque, os comentários e as pausas.
+    A letra diminui para caber numa folha; se ficaria pequena demais, continua em outra. Música pulada não entra.
+  - *Produção (completo):* também a duração, o BPM e o compasso do começo, quando cada música entra, como
+    termina e o tempo total.
+  - As duas usam a identidade da banda. A ITC Avant Garde vai dentro do PDF se estiver instalada no
+    computador que exporta; sem ela, o texto sai em Helvetica (o logo e o título não mudam).
+  - O arquivo é `Setlist - <nome> - <versão> - <data>.pdf`; exportar de novo no mesmo dia troca o anterior.
+- Vários setlists por projeto (menu `···`): novo, duplicar, exportar em PDF, copiar como texto, excluir.
 
 Os setlists ficam **dentro do projeto** (.RPP). Depois de mexer, salve o projeto (⌘S).
 

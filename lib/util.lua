@@ -50,6 +50,18 @@ function U.maiusculas(s)
   return (s:gsub('[\xC3][\x80-\xBF]', function(c) return acentos[c] or c end))
 end
 
+-- Anotação de várias linhas numa só, para listas e textos corridos.
+function U.uma_linha(s)
+  return (s:gsub('^%s+', ''):gsub('%s+$', ''):gsub('%s*\n%s*', ' / '))
+end
+
+-- Os primeiros n caracteres, sem partir um acento no meio.
+function U.cortar(s, n)
+  if not utf8.len(s) then return s:sub(1, n) end
+  local fim = utf8.offset(s, n + 1)
+  return fim and s:sub(1, fim - 1) or s
+end
+
 function U.uid()
   return string.format('%08x%04x', math.random(0, 0x7fffffff), math.random(0, 0xffff))
 end

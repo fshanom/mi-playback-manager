@@ -71,6 +71,18 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 - Toda edição do setlist precisa passar por `D.marcar()` (sobe `D.revisao`), senão não é mandada.
 - Na tabela, campo vazio é `json.nulo` (nil some do JSON).
 
+## Folha em PDF (lib/folha.lua, lib/pdf.lua)
+- `pdf.lua` escreve o PDF em Lua puro (Windows-1252): sem programa de fora, vale no Windows. Embute a Avant Garde
+  instalada (`PDF.usar_fontes`) ou cai em Helvetica. As fontes não vão no repositório (são comerciais).
+- `marca.lua` tem o selo e a palavra SETLIST em vetor. Papel branco de propósito; creme só nas faixas e etiquetas.
+- `folha.lua` monta a página a partir do motor (`M.lista`, `M.cronograma`), então exporta o setlist ativo.
+- Duas versões em `F.montar(sl, versao)`: `producao` (completa) e `palco` (escala a letra até `ESCALA_MIN`
+  para caber numa folha).
+- `it.afinacao` (texto) e `it.drop` (semitons, 0 a 24) são só informação, não mandam MIDI; para mostrar, `D.som(it)`.
+- A pausa não é um item do setlist: é da música anterior (`it.pausa`, `it.nota_pausa`) e aparece se `M.tem_pausa(i)`.
+- `it.nota` pode ter várias linhas: em lista ou texto corrido, passe por `U.uma_linha`. Para o MI Show
+  vai numa linha e cortada em 300 caracteres (o limite do Stage Designer).
+
 ## Pedalboard (lib/pedaleira.lua, lib/ui_pedaleira.lua, MI Pedalboard.lua)
 - Na tela é "pedalboard" (pedido do Filipe); por dentro ficou `pedaleira` (módulos, ExtState, P_EXT) para
   não perder o que já está marcado nos projetos.

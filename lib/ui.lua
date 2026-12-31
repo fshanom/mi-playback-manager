@@ -6,6 +6,7 @@ local M = require 'motor'
 local D = require 'dados'
 local Rg = require 'regioes'
 local MIDI = require 'midi'
+local Folha = require 'folha'
 
 local UI = {}
 UI.mapear_midi = false
@@ -18,6 +19,10 @@ UI.checagem = {}
 UI.rolar_para_atual = true
 local ultimo_atual = nil
 local renomeando = nil   -- buffer do nome ao renomear/criar setlist
+local anotando = nil     -- uid da música aberta nas anotações (tela MONTAR)
+local anotando_pausa = false   -- em vez da música, a pausa depois dela
+local focar_nota = false
+local pdf_msg = nil      -- { texto, caminho, erro, ate }: resultado da última exportação
 
 function UI.iniciar(imgui, contexto, fontes)
   ImGui, ctx, F = imgui, contexto, fontes
@@ -110,6 +115,12 @@ end
 
 -- dados derivados -----------------------------------------------------------
 
+-- Afinação, drop e anotações numa linha só, para as listas.
+local function resumo_item(it)
+  local som, nota = D.som(it), U.uma_linha(it.nota)
+  return som .. (som ~= '' and nota ~= '' and '  ·  ' or '') .. nota
+end
+
 local function ordem_tocavel(i)
   local n, pos = 0, nil
   for j = 1, #M.lista do
@@ -130,7 +141,9 @@ end
 
 function UI.texto_setlist(sl)
   local cr = M.cronograma()
-  local linhas = { sl.nome, '' }
+  local linhas = { sl.nome }
+  if D.onde_e_quando(sl) ~= '' then linhas[2] = D.onde_e_quando(sl) end
+  linhas[#linhas + 1] = ''
   local n = 0
   for i, e in ipairs(M.lista) do
     if M.tocavel(i) then
@@ -138,15 +151,33 @@ function UI.texto_setlist(sl)
       local extra = {}
       if e.it.transicao == 'segue' and M.passo(i, 1) then extra[#extra + 1] = 'emenda' end
       if e.it.loop then extra[#extra + 1] = 'loop' end
-      if e.it.nota ~= '' then extra[#extra + 1] = e.it.nota end
+      if D.som(e.it) ~= '' then extra[#extra + 1] = D.som(e.it) end
+      if e.it.nota ~= '' then extra[#extra + 1] = U.uma_linha(e.it.nota) end
       linhas[#linhas + 1] = ('%d. %s  %s%s'):format(n, e.it.nome, U.tempo(e.r.dur),
         #extra > 0 and ('  (' .. table.concat(extra, ', ') .. ')') or '')
+      if M.tem_pausa(i) and e.it.nota_pausa ~= '' then
+        linhas[#linhas + 1] = ('   Pausa %s: %s'):format(U.tempo(M.pausa_de(e.it)), U.uma_linha(e.it.nota_pausa))
+      end
     end
   end
   linhas[#linhas + 1] = ''
   linhas[#linhas + 1] = ('Total: %s (música %s + pausas %s)'):format(
     U.tempo(cr.total), U.tempo(cr.musica), U.tempo(cr.pausas))
   return table.concat(linhas, '\n')
+end
+
+local function exportar_pdf(sl, versao)
+  local ok, destino, err = pcall(Folha.exportar, sl, versao)
+  local certo = ok and destino
+  pdf_msg = {
+    texto = certo and 'PDF salvo na pasta do projeto: ' .. destino:match('[^/\\]+$') or 'Não deu para salvar o PDF: ' .. tostring(ok and err or destino),
+    caminho = certo and destino, erro = not certo, ate = reaper.time_precise() + 15,
+  }
+end
+
+local function itens_exportar(sl)
+  if ImGui.MenuItem(ctx, 'PDF de palco (compacto)') then exportar_pdf(sl, 'palco') return true end
+  if ImGui.MenuItem(ctx, 'PDF de produção (completo)') then exportar_pdf(sl, 'producao') return true end
 end
 
 -- barra do topo ----------------------------------------------------------------
@@ -159,6 +190,7 @@ local function menu_setlist(sl)
       definir_modo('montar')
     end
     if ImGui.MenuItem(ctx, 'Duplicar este setlist') then D.duplicar(sl) end
+    if itens_exportar(sl) then definir_modo('montar') end   -- é lá que aparece onde o arquivo ficou
     if ImGui.MenuItem(ctx, 'Copiar como texto') then
       ImGui.SetClipboardText(ctx, UI.texto_setlist(sl))
     end
@@ -249,7 +281,20 @@ end
 
 local function painel_agora()
   local i = M.idx_atual()
-  if not ImGui.BeginChild(ctx, 'agora', 0, 214, ImGui.ChildFlags_Border) then return end
+  -- o painel cresce com a anotação enquanto a janela tiver altura; depois disso, rola por dentro
+  local nota = i and M.lista[i].it.nota:gsub('%s+$', '') or ''
+  local altura = 214
+  -- esperando o play, vale também o que foi anotado na pausa de antes (falas, afinação)
+  local antes = i and not M.tocando and not M.pausado and not M.fim_do_set and not M.vai_continuar() and M.passo(i, -1)
+  if antes and M.tem_pausa(antes) and M.lista[antes].it.nota_pausa ~= '' then
+    nota = 'PAUSA: ' .. M.lista[antes].it.nota_pausa:gsub('%s+$', '') .. (nota ~= '' and '\n\n' .. nota or '')
+  end
+  if nota ~= '' then
+    local larg, disp = ImGui.GetContentRegionAvail(ctx)
+    local _, h = ImGui.CalcTextSize(ctx, nota, nil, nil, false, larg - 34)
+    altura = altura + U.clamp(h - 12, 0, U.clamp(disp - 600, 26, 160))
+  end
+  if not ImGui.BeginChild(ctx, 'agora', 0, altura, ImGui.ChildFlags_Border) then return end
   if not i then
     ImGui.Spacing(ctx)
     texto('Nenhuma música no setlist.', F.medio)
@@ -291,9 +336,15 @@ local function painel_agora()
   local num, den, bpm = reaper.TimeMap_GetTimeSigAtTime(0, math.max(pos, r.ini))
   ImGui.TextColored(ctx, C.cinza_c, ('%d BPM  ·  %d/%d  ·  duração %s'):format(
     math.floor(bpm + 0.5), num, den, U.tempo(r.dur)))
-  if e.it.nota ~= '' then
+  local som = D.som(e.it)
+  if som ~= '' then
     ImGui.SameLine(ctx, 0, 14)
-    ImGui.TextColored(ctx, C.diag, e.it.nota)
+    ImGui.TextColored(ctx, C.diag, som)
+  end
+  if nota ~= '' then
+    ImGui.PushTextWrapPos(ctx, 0)
+    ImGui.TextColored(ctx, C.diag, nota)
+    ImGui.PopTextWrapPos(ctx)
   end
   ImGui.EndChild(ctx)
 end
@@ -318,6 +369,11 @@ local function painel_seguir()
     end
     ImGui.AlignTextToFramePadding(ctx)
     ImGui.TextColored(ctx, C.cinza_c, desc)
+    local som = D.som(e.it)
+    if som ~= '' then
+      ImGui.SameLine(ctx, 0, 14)
+      ImGui.TextColored(ctx, C.diag, som)
+    end
     texto_direita(U.tempo(e.r.dur), F.medio, C.cinza_c)
   else
     texto(M.fim_do_set and 'Acabou. Bom show!' or '—  é a última', F.medio, C.cinza_c)
@@ -499,6 +555,11 @@ local function lista_show(altura)
         UI.rolar_para_atual = false
         ultimo_atual = e.it.uid
       end
+      local resumo = resumo_item(e.it)
+      if resumo ~= '' then
+        ImGui.SameLine(ctx)
+        ImGui.TextColored(ctx, atual and C.funeral or C.cinza_e, '· ' .. resumo)
+      end
 
       ImGui.TableNextColumn(ctx)
       ImGui.AlignTextToFramePadding(ctx)
@@ -518,6 +579,17 @@ local function lista_show(altura)
       ImGui.AlignTextToFramePadding(ctx)
       ImGui.Text(ctx, e.r and U.tempo(e.r.dur) or '--:--')
       ImGui.PopStyleColor(ctx)
+
+      if M.tem_pausa(i) and e.it.nota_pausa ~= '' then   -- pausa sem anotação não ocupa linha no show
+        ImGui.TableNextRow(ctx)
+        ImGui.TableNextColumn(ctx)
+        ImGui.TableNextColumn(ctx)
+        ImGui.TextColored(ctx, C.cinza_c, 'Pausa  · ' .. U.uma_linha(e.it.nota_pausa))
+        dica(e.it.nota_pausa)
+        ImGui.TableNextColumn(ctx)
+        ImGui.TableNextColumn(ctx)
+        ImGui.TextColored(ctx, C.cinza_c, U.tempo(M.pausa_de(e.it)))
+      end
     end
     ImGui.EndTable(ctx)
   end
@@ -713,6 +785,49 @@ local function config_setlist(sl)
   local m2, pausa = ImGui.DragInt(ctx, '##pausa', sl.pausa_padrao, 0.2, 0, 600, '%d s')
   if m2 then sl.pausa_padrao = pausa; D.marcar() end
   dica('Tempo estimado entre músicas que param (fala, afinação). Entra na conta da duração do set.')
+
+  ImGui.AlignTextToFramePadding(ctx)
+  rotulo('LOCAL')
+  ImGui.SameLine(ctx)
+  ImGui.SetNextItemWidth(ctx, math.min(420, ImGui.GetContentRegionAvail(ctx) - 180))
+  local ml, onde = ImGui.InputTextWithHint(ctx, '##onde' .. sl.id, 'onde é o show', sl.onde)
+  if ml then sl.onde = onde; D.marcar() end
+  dica('Local do show. Aparece no topo dos PDFs.')
+  ImGui.SameLine(ctx, 0, 20)
+  rotulo('DATA')
+  ImGui.SameLine(ctx)
+  ImGui.SetNextItemWidth(ctx, 110)
+  local md, data = ImGui.InputTextWithHint(ctx, '##data' .. sl.id, 'dd/mm/aaaa', sl.data)
+  if md then sl.data = data; D.marcar() end
+  dica('Data do show. Aparece no topo dos PDFs.')
+end
+
+-- A pausa depois da música i, numa linha própria: clicar abre as anotações dela.
+local function linha_pausa(sl, i, inicio)
+  local e = M.lista[i]
+  local it = e.it
+  ImGui.TableNextRow(ctx, ImGui.TableRowFlags_None, 26)
+  ImGui.TableNextColumn(ctx)
+  ImGui.TableNextColumn(ctx)
+  if it.nota_pausa ~= '' then
+    local x, y = ImGui.GetCursorScreenPos(ctx)
+    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx), x - 6, y, x - 3, y + 18, C.cinza_c)
+  end
+  ImGui.PushStyleColor(ctx, ImGui.Col_Text, C.cinza_c)
+  if ImGui.Selectable(ctx, 'Pausa##pausa_sel', it.uid == anotando and anotando_pausa, ImGui.SelectableFlags_AllowOverlap) then
+    anotando, anotando_pausa = it.uid, true
+  end
+  dica(it.nota_pausa ~= '' and it.nota_pausa or 'Clique para anotar o que acontece nesta pausa (falas, afinação).')
+  alvo_soltar(sl, i + 1)
+  if it.nota_pausa ~= '' then
+    ImGui.SameLine(ctx)
+    ImGui.TextColored(ctx, C.cinza_e, '· ' .. U.uma_linha(it.nota_pausa))
+  end
+  ImGui.TableNextColumn(ctx)
+  ImGui.Text(ctx, U.tempo(M.pausa_de(it)))
+  ImGui.TableNextColumn(ctx)
+  ImGui.TextColored(ctx, C.cinza_e, inicio and U.tempo(inicio + e.r.dur) or '')
+  ImGui.PopStyleColor(ctx)
 end
 
 local function tabela_setlist(sl, altura)
@@ -758,8 +873,17 @@ local function tabela_setlist(sl, altura)
     ImGui.PushStyleColor(ctx, ImGui.Col_Text, cor)
     local nome = it.nome or '?'
     if not e.r then nome = nome .. '  (região não encontrada)' end
-    ImGui.Selectable(ctx, nome .. '##sel', false, ImGui.SelectableFlags_AllowOverlap, 0, 22)
+    local resumo = resumo_item(it)
+    if resumo ~= '' then      -- barrinha: tem anotação, afinação ou drop (na janela estreita o texto não aparece)
+      local x, y = ImGui.GetCursorScreenPos(ctx)
+      ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx), x - 6, y, x - 3, y + 18, C.diag)
+    end
+    if ImGui.Selectable(ctx, nome .. '##sel', it.uid == anotando and not anotando_pausa,
+        ImGui.SelectableFlags_AllowOverlap, 0, 22) then
+      anotando, anotando_pausa = it.uid, false
+    end
     ImGui.PopStyleColor(ctx)
+    dica(nome .. (D.som(it) ~= '' and '\n' .. D.som(it) or '') .. (it.nota ~= '' and '\n\n' .. it.nota or ''))
     if ImGui.BeginDragDropSource(ctx) then
       ImGui.SetDragDropPayload(ctx, 'MIPM_ITEM', tostring(i))
       ImGui.Text(ctx, it.nome or '?')
@@ -780,15 +904,14 @@ local function tabela_setlist(sl, altura)
         if e.r then inserir_regiao(sl, e.r, i + 1) end
       end
       ImGui.Separator(ctx)
-      local mn, nota = ImGui.InputTextWithHint(ctx, '##nota', 'nota (ex.: troca de guitarra)', it.nota)
-      if mn then it.nota = nota; D.marcar() end
+      if ImGui.MenuItem(ctx, 'Anotações') then anotando, anotando_pausa, focar_nota = it.uid, false, true end
       ImGui.Separator(ctx)
       if ImGui.MenuItem(ctx, 'Remover do setlist', nil, false, not trava) then remover = i end
       ImGui.EndPopup(ctx)
     end
-    if it.nota ~= '' then
+    if resumo ~= '' then
       ImGui.SameLine(ctx)
-      ImGui.TextColored(ctx, C.cinza_e, '· ' .. it.nota)
+      ImGui.TextColored(ctx, C.cinza_e, '· ' .. resumo)
     end
 
     ImGui.TableNextColumn(ctx)
@@ -850,6 +973,7 @@ local function tabela_setlist(sl, altura)
     if ImGui.SmallButton(ctx, 'x') then remover = i end
     ImGui.EndDisabled(ctx)
     dica(trava and DICA_TRAVA or 'Remover do setlist')
+    if M.tem_pausa(i) then linha_pausa(sl, i, cr.inicio[i]) end
 
     ImGui.PopID(ctx)
   end
@@ -873,6 +997,48 @@ local function tabela_setlist(sl, altura)
   end
 end
 
+-- Anotações da música ou da pausa clicada no setlist (sem clique, a música atual).
+local function campos_som(it)
+  ImGui.BeginGroup(ctx)
+  local x = 68      -- dentro do grupo, o SameLine conta a partir da borda dele
+  ImGui.AlignTextToFramePadding(ctx)
+  rotulo('AFINAÇÃO')
+  ImGui.SameLine(ctx, x)
+  ImGui.SetNextItemWidth(ctx, -1)
+  local ma, afinacao = ImGui.InputText(ctx, '##afinacao' .. it.uid, it.afinacao)
+  if ma then it.afinacao = afinacao; D.marcar() end
+  dica('Afinação dos instrumentos nesta música (ex.: Mi padrão, Ré, Drop D).')
+  ImGui.AlignTextToFramePadding(ctx)
+  rotulo('DROP')
+  ImGui.SameLine(ctx, x)
+  ImGui.SetNextItemWidth(ctx, -1)
+  local md, drop = ImGui.InputInt(ctx, '##drop' .. it.uid, it.drop, 1, 1)
+  if md then it.drop = U.clamp(drop, 0, D.DROP_MAX); D.marcar() end
+  dica('Quantos semitons o pedal de drop desce nesta música. 0 = sem drop.')
+  ImGui.EndGroup(ctx)
+end
+
+local function painel_anotacoes(altura)
+  local i = M.pos_uid[anotando] or M.idx_atual() or (#M.lista > 0 and 1 or nil)
+  if not i then return end
+  local it = M.lista[i].it
+  if it.uid ~= anotando or not M.tem_pausa(i) then anotando_pausa = false end   -- a pausa pode ter sumido
+  anotando = it.uid
+  local campo = anotando_pausa and 'nota_pausa' or 'nota'
+  rotulo('ANOTAÇÕES')
+  ImGui.SameLine(ctx)
+  ImGui.TextColored(ctx, C.cinza_c, (anotando_pausa and 'Pausa depois de ' or '') .. (it.nome or '?'))
+  if focar_nota then ImGui.SetKeyboardFocusHere(ctx); focar_nota = false end
+  -- o id leva o uid: trocar de música com o campo aberto não leva o texto de uma para a outra
+  local mudou, nota = ImGui.InputTextMultiline(ctx, '##' .. campo .. it.uid, it[campo], anotando_pausa and -1 or -240, altura)
+  if mudou then it[campo] = nota; D.marcar() end
+  dica('Clique numa música ou numa pausa para anotar. Aparece na tela SHOW e no PDF.')
+  if not anotando_pausa then
+    ImGui.SameLine(ctx, 0, 12)
+    campos_som(it)
+  end
+end
+
 local function resumo_montar(sl)
   local cr = M.cronograma()
   bloco_numero('SET', U.tempo(cr.total))
@@ -891,11 +1057,20 @@ local function resumo_montar(sl)
       dif > 60 and C.perigo or nil)
   end
   ImGui.SameLine(ctx)
-  local w = 170
+  local w, wp = 170, 130
   local disp = ImGui.GetContentRegionAvail(ctx)
-  ImGui.SameLine(ctx, ImGui.GetCursorPosX(ctx) + disp - w)
+  local cabe = disp >= w + wp + 8       -- janela estreita: só o PDF (o texto continua no menu ···)
+  ImGui.SameLine(ctx, ImGui.GetCursorPosX(ctx) + disp - wp - (cabe and w + 8 or 0))
   ImGui.BeginGroup(ctx)
   ImGui.Dummy(ctx, 0, 4)
+  if botao('EXPORTAR PDF', wp, 0, true) then ImGui.OpenPopup(ctx, 'exportar_pdf') end
+  dica('Palco: letra grande, só músicas, afinação, drop, comentários e pausas.\nProdução: tudo, com tempos e BPM.\nSalva na pasta do projeto e abre.')
+  if ImGui.BeginPopup(ctx, 'exportar_pdf') then
+    itens_exportar(sl)
+    ImGui.EndPopup(ctx)
+  end
+  if not cabe then ImGui.EndGroup(ctx) return end
+  ImGui.SameLine(ctx)
   if botao('COPIAR COMO TEXTO', w, 0) then ImGui.SetClipboardText(ctx, UI.texto_setlist(sl)) end
   dica('Copia o setlist com as durações (para mandar no grupo ou imprimir).')
   ImGui.EndGroup(ctx)
@@ -910,9 +1085,12 @@ local function tela_montar(sl)
   ImGui.Spacing(ctx)
 
   local n_av = #M.avisos + #UI.checagem
-  local rodape = 96 + n_av * 26
+  if pdf_msg and reaper.time_precise() > pdf_msg.ate then pdf_msg = nil end
   local _, h = ImGui.GetContentRegionAvail(ctx)
-  tabela_setlist(sl, math.max(120, h - rodape))
+  local h_nota = U.clamp(h * 0.16, 62, 110)   -- 62: cabem AFINAÇÃO e DROP
+  local rodape = 96 + n_av * 26 + h_nota + 34
+  tabela_setlist(sl, math.max(90, h - rodape))
+  painel_anotacoes(h_nota)
   ImGui.Spacing(ctx)
   if n_av == 0 then
     ImGui.TextColored(ctx, C.cinza_c, 'Checagem ok: transições e preferências do REAPER prontas para o show.')
@@ -920,9 +1098,14 @@ local function tela_montar(sl)
     avisos(UI.checagem, false)
   end
   local dirty = reaper.IsProjectDirty(0) ~= 0
-  ImGui.TextColored(ctx, dirty and C.diag or C.cinza_e,
-    dirty and ('Projeto com alterações não salvas: salve (' .. T.atalho_salvar .. ') para guardar os setlists no .RPP.')
-    or 'Os setlists ficam guardados dentro do projeto (.RPP).')
+  if pdf_msg then
+    ImGui.TextColored(ctx, pdf_msg.erro and C.perigo or C.diag, pdf_msg.texto)
+    dica(pdf_msg.caminho or pdf_msg.texto)
+  else
+    ImGui.TextColored(ctx, dirty and C.diag or C.cinza_e,
+      dirty and ('Projeto com alterações não salvas: salve (' .. T.atalho_salvar .. ') para guardar os setlists no .RPP.')
+      or 'Os setlists ficam guardados dentro do projeto (.RPP).')
+  end
   ImGui.Separator(ctx)
   resumo_montar(sl)
   ImGui.EndChild(ctx)

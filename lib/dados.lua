@@ -6,6 +6,8 @@ local U = require 'util'
 
 local D = {}
 
+D.DROP_MAX = 24
+
 local SECAO, CHAVE = 'MI_PLAYBACK', 'dados'
 local VERSAO = 1
 
@@ -20,6 +22,8 @@ local function setlist_vazio(nome)
   return {
     id = U.uid(),
     nome = nome or 'Setlist',
+    onde = '',           -- local do show
+    data = '',           -- data do show, em texto livre
     alvo_min = 0,        -- duração desejada do set (0 = sem alvo)
     pausa_padrao = 15,   -- segundos estimados entre músicas que param
     itens = {},
@@ -33,6 +37,8 @@ local function normalizar(d)
   for _, sl in ipairs(d.setlists) do
     sl.id = sl.id or U.uid()
     sl.nome = sl.nome or 'Setlist'
+    sl.onde = type(sl.onde) == 'string' and sl.onde or ''
+    sl.data = type(sl.data) == 'string' and sl.data or ''
     sl.alvo_min = tonumber(sl.alvo_min) or 0
     sl.pausa_padrao = tonumber(sl.pausa_padrao) or 15
     if type(sl.itens) ~= 'table' then sl.itens = {} end
@@ -43,6 +49,9 @@ local function normalizar(d)
       it.pular = it.pular == true
       it.pausa = tonumber(it.pausa)
       it.nota = it.nota or ''
+      it.afinacao = type(it.afinacao) == 'string' and it.afinacao or ''
+      it.drop = U.clamp(math.floor(tonumber(it.drop) or 0), 0, D.DROP_MAX)   -- semitons que o pedal desce
+      it.nota_pausa = it.nota_pausa or ''   -- da pausa que vem depois da música
     end
   end
   if #d.setlists == 0 then
@@ -129,8 +138,42 @@ function D.excluir(sl)
   D.marcar()
 end
 
+-- Afinação e drop já escritos para a mesma região, em qualquer setlist (o ativo primeiro).
+local function som_conhecido(r)
+  local afinacao, drop = '', 0
+  for _, sl in ipairs(D.dados and D.dados.setlists or {}) do
+    for _, it in ipairs(sl.itens) do
+      local mesma = it.guid and r.guid and it.guid == r.guid or not (it.guid and r.guid) and it.nome == r.nome
+      if mesma and ((it.afinacao or '') ~= '' or (it.drop or 0) > 0) then
+        if sl.id == D.dados.ativo then return it.afinacao, it.drop end
+        if afinacao == '' and drop == 0 then afinacao, drop = it.afinacao, it.drop end
+      end
+    end
+  end
+  return afinacao, drop
+end
+
+-- "Garagem Bar  ·  17/01/2027" ('' se não tem nada).
+function D.onde_e_quando(sl)
+  local onde, data = U.uma_linha(sl.onde or ''), U.uma_linha(sl.data or '')
+  return onde .. (onde ~= '' and data ~= '' and '  ·  ' or '') .. data
+end
+
+-- "Afinação Ré  ·  Drop 2" ('' se não tem nada). Por extenso: "Drop 2 semitons".
+function D.som(it, extenso)
+  local t = {}
+  local afinacao = U.uma_linha(it.afinacao or '')
+  if afinacao ~= '' then t[1] = 'Afinação ' .. afinacao end
+  local n = it.drop or 0
+  if n > 0 then t[#t + 1] = 'Drop ' .. n .. (extenso and (n == 1 and ' semitom' or ' semitons') or '') end
+  return table.concat(t, '  ·  ')
+end
+
 function D.item_da_regiao(r)
+  local afinacao, drop = som_conhecido(r)
   return {
+    afinacao = afinacao,
+    drop = drop,
     uid = U.uid(),
     guid = r.guid,
     nome = r.nome,
@@ -140,6 +183,7 @@ function D.item_da_regiao(r)
     pular = false,
     pausa = nil,
     nota = '',
+    nota_pausa = '',
   }
 end
 

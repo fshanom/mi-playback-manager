@@ -640,6 +640,13 @@ function M.pausa_de(it)
   return it.pausa or (M.sl and M.sl.pausa_padrao) or 0
 end
 
+-- A música i é seguida de uma pausa? (para no fim, não é a última, e a pausa tem tempo ou anotação)
+function M.tem_pausa(i)
+  local it = M.lista[i].it
+  return M.tocavel(i) and it.transicao == 'para' and M.passo(i, 1) ~= nil
+    and (M.pausa_de(it) > 0 or it.nota_pausa ~= '')
+end
+
 -- Início previsto de cada música desde o começo do set, e os totais.
 function M.cronograma()
   local inicio = {}

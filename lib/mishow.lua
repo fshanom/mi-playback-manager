@@ -12,6 +12,7 @@ local Rg = require 'regioes'
 local D = require 'dados'
 local M = require 'motor'
 local Mapa = require 'mapa'
+local U = require 'util'
 
 local S = {}
 
@@ -119,7 +120,7 @@ local function montar_setlist()
     local it = e.it
     itens[k] = trecho({
       uid = it.uid, guid = ou_nulo(e.r and e.r.guid or it.guid), nome = e.r and e.r.nome or it.nome or '',
-      fim = it.transicao, loop = it.loop, pular = it.pular, pausa = ou_nulo(it.pausa), nota = it.nota or '',
+      fim = it.transicao, loop = it.loop, pular = it.pular, pausa = ou_nulo(it.pausa), nota = U.cortar(U.uma_linha(it.nota or ''), 300),   -- o Stage Designer guarda até 300
     }, e.r)
   end
   local markers = Mapa.markers(Rg.proj)
