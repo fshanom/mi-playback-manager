@@ -22,7 +22,7 @@ git archive --worktree-attributes HEAD | tar -x -C "$TMP"
 for f in "$@"; do mkdir -p "$TMP/$(dirname "$f")"; cp -p "$f" "$TMP/$f"; done
 mkdir -p "$TMP/extensoes"
 cp extensoes/* "$TMP/extensoes/"
-git status --porcelain | grep -v '^??' | cut -c4- | sed 's/^"//; s/"$//' | while read -r f; do
+{ git status --porcelain | grep -v '^??' || true; } | cut -c4- | sed 's/^"//; s/"$//' | while read -r f; do
   cmp -s "$f" "$TMP/$f" || case "$(git check-attr export-ignore -- "$f")" in *": set") ;; *) echo "Fora do pacote (sem commit): $f" ;; esac
 done
 
