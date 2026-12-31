@@ -9,6 +9,9 @@ Com imagens: `documentos/Como instalar.pdf`, que vai dentro do zip.
 
 O REAPER abre sozinho com a janela do MI Playback.
 
+4. Ponha o selo na barra: botão direito num botão da barra > **Customize toolbar...** > **Add...** > *MI Playback Manager*.
+   Botão direito nele, na lista da esquerda > **Set icon...** > `mi_playback` > **OK**.
+
 - **Atualizar:** rode o instalador da versão nova. Setlists e botões MIDI continuam.
 - **REAPER portátil:** no `cmd`, dentro da pasta extraída: `"Instalar no Windows.bat" -Recursos "D:\REAPER"`.
 - **Desinstalar:** com o REAPER fechado, apague a pasta `Scripts\MI Playback Manager` da pasta do REAPER
