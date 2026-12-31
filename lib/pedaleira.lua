@@ -8,6 +8,11 @@
 -- tempo (chase), mesmo que seja de outra música, e em seguida a que começa ali. No loop e na
 -- parada no fim da região, a troca da região vizinha não vaza.
 --
+-- A GP-200 demora uns 40 ms para trocar de patch (medido em 2026-12-30 em duas gravações: o som antigo
+-- segue até 12-15 ms, uns 7 ms de silêncio, e o novo chega inteiro perto de 40). Por isso a faixa PEDALBOARD
+-- toca adiantada (Media playback offset, P.dados.adianto em ms): os itens ficam no lugar da música, e só o
+-- MIDI sai antes. Só a troca de patch tem esse atraso: as faixas dos controles não são adiantadas.
+
 -- A lista de patches vai no projeto (ProjExtState) e fica uma cópia no computador, para
 -- começar a do próximo projeto. A saída é guardada pelo NOME: o .RPP guarda o número do
 -- dispositivo, que muda de um computador para outro.
@@ -31,6 +36,8 @@ P.aviso = nil            -- texto do problema da saída (nil = pronta)
 local SECAO, CHAVE = 'MI_PLAYBACK', 'pedaleira'
 local MARCA_FAIXA, MARCA_ITEM = 'P_EXT:MI_PEDALEIRA', 'P_EXT:MI_PATCH'
 local ESPERA_BPM = 0.05  -- s depois do patch: a GP-200 carrega o patch antes de aceitar o BPM
+P.MAX_ADIANTO = 100      -- ms
+local ADIANTO = 40       -- ms: o que a GP-200 dele leva
 local COLADO = 0.005     -- s: troca a essa distância do cursor é a mesma troca
 local MAX_SAIDA = 31     -- o REAPER só deixa uma faixa mandar para os dispositivos 0 a 31
 
@@ -73,6 +80,7 @@ local function normalizar(d)
   d.versao = 1
   if type(d.saida) ~= 'string' or d.saida == '' then d.saida = 'SINCO' end
   d.bpm = d.bpm == true
+  d.adianto = U.clamp(math.floor(tonumber(d.adianto) or ADIANTO), 0, P.MAX_ADIANTO)
   d.canal = U.clamp(math.floor(tonumber(d.canal) or 1), 1, 16)
   local limpos, vistos = {}, {}
   for _, p in ipairs(type(d.presets) == 'table' and d.presets or {}) do
@@ -444,7 +452,15 @@ end
 
 -- trocas ------------------------------------------------------------------------------
 
--- As trocas do projeto, na ordem: { item, id, pos, fim, preset }.
+-- Quanto antes de pos sai o patch, em s. Colada no fim de outra música a troca não é adiantada: sairia
+-- ainda na música de antes, no loop dela ou na parada (medido no REAPER 7.66).
+local function adianto_em(pos)
+  local s = P.dados.adianto / 1000
+  local antes = s > 0 and Rg.na_posicao(pos - s)
+  return antes and antes ~= P.musica_em(pos) and 0 or s
+end
+
+-- As trocas do projeto, na ordem: { item, id, pos, fim, preset, adianto }.
 function P.trocas()
   local lista = {}
   local tr = P.faixa()
@@ -457,6 +473,7 @@ function P.trocas()
       lista[#lista + 1] = {
         item = it, id = id, pos = pos, fim = pos + reaper.GetMediaItemInfo_Value(it, 'D_LENGTH'),
         mudo = reaper.GetMediaItemInfo_Value(it, 'B_MUTE') == 1, preset = P.preset(id),
+        adianto = adianto_em(pos),
       }
     end
   end
@@ -478,18 +495,30 @@ function P.valendo(trocas, pos)
   return achou
 end
 
--- O que o item tem que mandar: { { seg, msg } }, em ordem.
+-- Um trecho de controle que acaba numa troca tem que acabar antes de o patch sair, senão o que ele manda no
+-- fim cai no patch novo. Devolve até onde ele pode mandar.
+function P.antes_da_troca(trocas, fim)
+  for _, t in ipairs(trocas) do
+    if not t.mudo and fim > t.pos - t.adianto and fim < t.pos + 0.01 then return t.pos - t.adianto end
+  end
+  return fim
+end
+
+-- O que o item tem que mandar: { { seg, msg } }, em ordem. A faixa toca adiantada: o que não pode ser
+-- adiantado vai mais para dentro do item, na mesma medida.
 local function eventos(t, ini, fim)
   local ev = {}
   local function por(seg, msgs) for _, m in ipairs(msgs) do ev[#ev + 1] = { seg, m } end end
-  por(ini, P.msgs_patch(P.numero(t.preset.patch), P.dados.canal))
+  local s = P.dados.adianto / 1000
+  local comeco = math.max(ini, math.min(ini + s - t.adianto, fim - COLADO))
+  por(comeco, P.msgs_patch(P.numero(t.preset.patch), P.dados.canal))
   -- Medido no REAPER 7.66: ao parar e no fim do item ele devolve a zero os CCs que mandou, e
   -- a pedaleira receberia "BPM 0". Por isso o BPM só vai se a pessoa ligar.
   if not P.dados.bpm then return ev end
   local ultimo
   for _, pt in ipairs(Mapa.tempo(P.proj, { ini = ini, fim = fim })) do
     local bpm = math.floor(pt[3] + 0.5)
-    local seg = math.max(pt[2], ini + ESPERA_BPM)
+    local seg = math.max(pt[2] + s, comeco + ESPERA_BPM)
     if bpm ~= ultimo and seg < fim then
       por(seg, P.msgs_bpm(bpm, P.dados.canal))
       ultimo = bpm
@@ -543,11 +572,25 @@ function P.arrumar_item(t, fim, nome, ev)
   return mexeu, autos
 end
 
+-- Põe o adiantamento na faixa das trocas. Anda junto com o MIDI dos itens, que conta com ele.
+local function adiantar_faixa()
+  local tr = P.faixa()
+  if not tr then return false end
+  local s = -P.dados.adianto / 1000
+  local desligado = s == 0 and 1 or 0        -- bit 1 desliga; bit 2 seria em samples
+  if math.abs(reaper.GetMediaTrackInfo_Value(tr, 'D_PLAY_OFFSET') - s) < 1e-6
+    and reaper.GetMediaTrackInfo_Value(tr, 'I_PLAY_OFFSET_FLAG') == desligado then return false end
+  reaper.SetMediaTrackInfo_Value(tr, 'D_PLAY_OFFSET', s)
+  reaper.SetMediaTrackInfo_Value(tr, 'I_PLAY_OFFSET_FLAG', desligado)
+  return true
+end
+
 -- Cada troca vai até a próxima, ou até o fim da música. Também conserta o que foi mexido na
 -- mão (arrastar, colar, cortar, aparar) e refaz o MIDI se o patch ou o andamento mudou.
 -- Não cria ponto de undo: assim o ⌘Z continua desfazendo o que a pessoa fez.
 function P.acertar_trocas()
   local n = P.arrumar_faixas()
+  if adiantar_faixa() then n = n + 1 end
   local lista = P.trocas()
   for i, t in ipairs(lista) do
     local prox = lista[i + 1]

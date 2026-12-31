@@ -5,14 +5,13 @@
 -- "<cc>:0" é o formato antigo, que sempre desliga.
 --
 -- Cada trecho é um item MIDI na faixa do módulo (pasta PEDALBOARD CTL), com P_EXT:MI_EFEITO = "<cc>:<1 liga | 0 desliga>".
--- Arrastar ou aparar o item no REAPER muda o trecho. O comando vai repetido (a cada 0,25 s
--- e logo depois de cada troca de patch): o módulo obedece ao valor (medido na GP-200 do
--- Filipe em 2026-12-29), e assim o efeito se acerta depois que o patch carrega, ao dar play no
--- meio e se o sem fio perder uma mensagem.
+-- Arrastar ou aparar o item no REAPER muda o trecho. O comando vai UMA vez no começo e uma depois de cada
+-- troca de patch, que recarrega os módulos. Não repetir: até 2026-12-30 ia a cada 0,25 s, e o Filipe ouviu o
+-- som cortando com o PRE ligado. Play ou pulo no meio do trecho: E.vigiar manda de novo, uma vez.
 --
 -- As faixas ficam ACIMA da PEDALBOARD. Medido no REAPER 7.66: ao dar play ele reenvia o último valor de
 -- cada CC, mesmo o de outra música, na ordem das faixas. Vindo antes, o "desliga" velho é apagado pelo
--- patch que carrega em seguida; dentro do trecho, a repetição põe o efeito de volta. Parando, ele manda 0.
+-- patch que carrega em seguida; dentro do trecho, E.vigiar põe o efeito de volta. Parando, ele manda 0.
 
 -- CTL não serve aqui: ele inverte a cada mensagem, com qualquer valor (medido no mesmo dia), e o REAPER
 -- manda mensagens a mais ao dar play e ao parar. Trecho de CTL que já exista fica sem mandar nada.
@@ -24,8 +23,8 @@ local E = {}
 
 local MARCA = 'P_EXT:MI_EFEITO'
 local JUNTO = 0.02       -- s: pontas a essa distância são a mesma
-local DEPOIS = { 0, 0.1, 0.3 }   -- s: repetições depois do começo e de cada troca de patch
-local REPETE = 0.25      -- s
+local CARREGA = 0.1      -- s: do envio do patch até a GP-200 aceitar o módulo (o som novo chega inteiro em 0,04)
+local PULO = 0.3         -- s: diferença entre a posição e o relógio que conta como pulo (loop, seek)
 
 local nomes = {}
 for _, c in ipairs(CMD.ctl) do nomes[c[2] .. ':1'] = c[1] .. ' (não manda)' end
@@ -103,25 +102,42 @@ function E.rotulo(trocas, t)
   return E.nome(t.chave) .. (desliga and ' desl.' or '')
 end
 
+-- Quando o comando do trecho sai, em ordem.
+function E.envios(t, trocas)
+  local tempos, com_patch = {}, false
+  for _, v in ipairs(trocas) do
+    local sai = v.pos - v.adianto
+    if not v.mudo and v.pos < t.fim and sai + CARREGA > t.pos then
+      if sai < t.pos + JUNTO then com_patch = true end   -- o patch apagaria o comando do começo
+      tempos[#tempos + 1] = sai + CARREGA
+    end
+  end
+  if not com_patch then tempos[#tempos + 1] = t.pos end
+  table.sort(tempos)
+  return tempos
+end
+
+-- O estado que o trecho deixa no fim.
+function E.volta(trocas, t)
+  local v = E.no_patch(trocas, t.cc, t.fim - 0.01 - 0.005)   -- antes de um patch que comece no fim
+  if v == nil then return not E.liga(trocas, t.chave, t.pos) end
+  return v
+end
+
 local function eventos(t, trocas)
   if not E.serve(t.chave) then return {} end
   local cc = partes_da_chave(t.chave)
   local liga = E.liga(trocas, t.chave, t.pos)
-  local volta = E.no_patch(trocas, cc, t.fim - 0.01 - 0.005)   -- antes de um patch que comece no fim
-  if volta == nil then volta = not liga end
+  local volta = E.volta(trocas, t)
   local valor = liga and 127 or 0
   local st = 0xB0 | P.dados.canal - 1
+  local ate = P.antes_da_troca(trocas, t.fim)
+  if ate - 0.01 < t.pos then return {} end
   local tempos = {}
-  local function por(seg) if seg >= t.pos and seg < t.fim - 0.03 then tempos[#tempos + 1] = seg end end
-  for _, d in ipairs(DEPOIS) do por(t.pos + d) end
-  for _, v in ipairs(trocas) do
-    if v.pos > t.pos + 0.001 and v.pos < t.fim then for _, d in ipairs(DEPOIS) do por(v.pos + d) end end
-  end
-  for i = 1, math.floor((t.fim - t.pos) / REPETE) do por(t.pos + i * REPETE) end
-  table.sort(tempos)
+  for _, seg in ipairs(E.envios(t, trocas)) do if seg < ate - 0.03 then tempos[#tempos + 1] = seg end end
   local ev = {}
   for _, seg in ipairs(tempos) do ev[#ev + 1] = { seg, string.char(st, cc, valor) } end
-  ev[#ev + 1] = { t.fim - 0.01, string.char(st, cc, volta and 127 or 0) }
+  ev[#ev + 1] = { ate - 0.01, string.char(st, cc, volta and 127 or 0) }
   return ev
 end
 
@@ -187,16 +203,59 @@ end
 -- Ao parar, o REAPER manda 0 em todo CC que ficou diferente de 0, e isso desligaria um módulo que o patch
 -- traz ligado. Logo depois, devolve cada módulo usado ao que vale ali. Chamar a cada quadro.
 local tocava, onde, devolver_em
+local visto_em, repor_em
+
+-- O patch no ar traz este módulo ligado? Numa música sem troca, o do último patch antes dela, que é o que o
+-- REAPER manda.
+local function no_ar(trocas, cc, pos)
+  local v = E.no_patch(trocas, cc, pos)
+  if v ~= nil or P.valendo(trocas, pos) then return v end
+  local ultima
+  for _, t in ipairs(trocas) do if not t.mudo and t.pos <= pos then ultima = t end end
+  local mod = ultima and ultima.preset and ultima.preset.mod
+  if mod and indice[cc] then return mod:sub(indice[cc], indice[cc]) == '1' end
+end
+
+-- Play, loop ou pulo: o REAPER reenvia o último comando de cada módulo, mesmo o de outra música, junto com o
+-- patch. Ali um "desliga" velho apagava o DLY e o RVB que o patch traz ligados (visto pelo Filipe em 2026-12-31),
+-- mesmo saindo antes do patch (medido numa porta virtual). Aqui cada módulo volta ao que vale, uma vez só.
+local function repor(pos)
+  local trocas, trechos = P.trocas(), E.trechos()
+  local ultimo, dentro = {}, {}      -- por cc: o último trecho que já começou, e o que vale agora
+  for _, t in ipairs(trechos) do
+    if E.serve(t.chave) and not t.mudo and t.pos <= pos + JUNTO then
+      ultimo[t.cc] = t
+      if pos < t.fim - JUNTO then dentro[t.cc] = t end
+    end
+  end
+  for cc, t in pairs(ultimo) do
+    local d = dentro[cc]
+    if d then
+      local perto = false       -- o MIDI do trecho acabou de mandar, ou já vai mandar
+      for _, seg in ipairs(E.envios(d, trocas)) do if math.abs(pos - seg) < 0.2 then perto = true end end
+      if not perto then P.mandar_cc(cc, E.liga(trocas, d.chave, d.pos) and 127 or 0) end
+    else
+      local vale = no_ar(trocas, cc, pos)
+      if vale ~= nil and vale ~= E.volta(trocas, t) then P.mandar_cc(cc, vale and 127 or 0) end
+    end
+  end
+end
+
 function E.vigiar()
   if not P.proj or not reaper.ValidatePtr(P.proj, 'ReaProject*') then return end
   local estado = reaper.GetPlayStateEx(P.proj)
   local agora = reaper.time_precise()
   if estado & 1 == 1 then
     local comecou = tocava ~= P.proj
-    tocava, onde, devolver_em = P.proj, reaper.GetPlayPositionEx(P.proj), nil
+    local pos = reaper.GetPlayPositionEx(P.proj)
+    local esperada = not comecou and onde + (agora - visto_em) * reaper.Master_GetPlayRate(P.proj)
+    if comecou or math.abs(pos - esperada) > PULO then repor_em = agora + 0.12 end
+    tocava, onde, devolver_em, visto_em = P.proj, pos, nil, agora
+    if repor_em and agora >= repor_em and estado & 2 == 0 then repor_em = nil; repor(pos) end
     if E.ao_tocar and estado & 2 == 0 then E.ao_tocar(onde, agora, comecou) end   -- valores.lua
     return
   end
+  repor_em = nil
   if tocava == P.proj then devolver_em = agora + 0.05 end
   tocava = nil
   if not devolver_em or agora < devolver_em then return end
@@ -206,7 +265,7 @@ function E.vigiar()
   for _, t in ipairs(trechos) do
     if E.serve(t.chave) and not vistos[t.cc] then
       vistos[t.cc] = true
-      local vale = E.no_patch(trocas, t.cc, onde)
+      local vale = no_ar(trocas, t.cc, onde)
       local aqui = estado & 2 == 2 and E.valendo(trechos, t.chave, onde)
       if aqui then vale = E.liga(trocas, t.chave, aqui.pos) end
       if vale ~= nil then P.mandar_cc(t.cc, vale and 127 or 0) end

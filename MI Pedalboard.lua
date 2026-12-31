@@ -3,7 +3,7 @@
 -- @about
 --   Escolhe o patch de cada parte da música, ou grava a troca ao clicar com a música tocando.
 --   Cada troca é um item MIDI na faixa PEDALBOARD.
---   No show quem manda as trocas é o REAPER: esta janela pode ficar fechada.
+--   No show quem manda as trocas é o REAPER: esta janela pode ficar fechada, com o Playback Manager aberto.
 
 if not reaper.ImGui_GetBuiltinPath then
   reaper.MB('Falta a extensão ReaImGui.\n\nInstale pelo ReaPack: Extensions > ReaPack > Browse packages > "ReaImGui".', 'MI Pedalboard', 0)

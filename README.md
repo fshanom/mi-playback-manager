@@ -13,16 +13,17 @@ em Lua com ReaImGui: roda dentro do REAPER, sem servidor e sem login.
 Passo a passo para quem vai instalar (Mac e Windows):
 **[INSTALAR-MAC.md](INSTALAR-MAC.md)** e **[INSTALAR-WINDOWS.md](INSTALAR-WINDOWS.md)**.
 
-Resumo: precisa do **ReaImGui** (pelo ReaPack); o **SWS** é opcional. Os instaladores
-`instalar-mac.command` e `instalar-windows.bat` copiam a extensão para
-`<pasta do REAPER>/Scripts/MI Playback Manager`, ajustam com o REAPER fechado as três
-preferências que o show precisa (com backup do `reaper.ini`) e abrem o REAPER rodando
-`Instalar no REAPER.lua`, que registra as ações, confere as extensões e abre a janela.
+Resumo: só precisa do REAPER 7+. O **ReaImGui** vai dentro do pacote; ReaPack e SWS não são necessários.
+Os instaladores `instalar-mac.command` e `instalar-windows.bat` copiam a extensão para
+`<pasta do REAPER>/Scripts/MI Playback Manager`, instalam o ReaImGui se faltar, ajustam com o REAPER
+fechado as três preferências que o show precisa (com backup do `reaper.ini`) e abrem o REAPER rodando
+`Instalar no REAPER.lua`, que registra as ações e abre a janela.
 
 **Ícone na barra do REAPER:** ao abrir, o MI Playback deixa o selo da banda na lista de ícones. Clique com o
 botão direito na barra > *Customize toolbar...*, escolha *MI Playback Manager* > *Set icon...* > `mi_playback`.
 
-Para mandar para outra máquina: `./empacotar.sh` gera `dist/mi-playback-manager-v<versão>.zip`.
+Para mandar para outra máquina: `./empacotar.sh` gera `dist/MI Playback Manager v<versão>.zip`, com os
+instaladores e os dois guias em PDF (*Como instalar* e *Como usar*, feitos por `documentos/gerar.sh`).
 Para levar o show inteiro para outro Mac (os dois apps, luz, telão e projeto), siga o
 **[passo a passo do MI Stage Designer](https://github.com/fshanom/mi-stage-designer#passo-a-passo-o-show-em-outro-mac)**.
 
@@ -84,12 +85,12 @@ Os botões do show:
 
 | Botão | Tecla | O que faz |
 |---|---|---|
-| **‹ ANTERIOR** | `←` | Parado ou pausado: volta uma música e deixa no começo dela. Tocando: muda qual vem depois (o show não para) |
+| **< ANTERIOR** | `←` | Parado ou pausado: volta uma música e deixa no começo dela. Tocando: muda qual vem depois (o show não para) |
 | **DO COMEÇO** | `Home` | Toca a música atual de novo, do começo (tocando, pausado ou parado) |
 | **PLAY / PAUSE** | `Espaço` | Parado: toca (de onde a música parou, ou do início). Tocando: pausa. Pausado: continua exatamente de onde parou |
 | **PARAR** | `Esc` | Para na hora. O cursor fica onde parou, então o PLAY continua dali |
 | **LOOP** | `L` | Liga/solta o loop da música atual |
-| **PRÓXIMA ›** | `→` | Parado ou pausado: avança uma música e deixa no começo dela. Tocando: muda qual vem depois |
+| **PRÓXIMA >** | `→` | Parado ou pausado: avança uma música e deixa no começo dela. Tocando: muda qual vem depois |
 
 O botão grande mostra o que vai acontecer: **PLAY**, **PAUSAR** ou **CONTINUAR**.
 
@@ -129,7 +130,8 @@ Se a janela estiver fechada, só o **Parar** funciona (por segurança ele sempre
 
 Troca os patches da Valeton GP-200 junto com a música. Cada troca é um item MIDI na faixa
 **PEDALBOARD**, e quem manda é o próprio REAPER: funciona em qualquer computador com o projeto e
-o dongle, mesmo com as janelas fechadas.
+o dongle, mesmo com as janelas fechadas. A exceção é o play, loop ou pulo com efeitos programados: aí o Playback Manager ou a
+MI Pedalboard precisa estar aberta, para pôr os blocos no estado certo depois que o patch carrega.
 
 - **Abrir:** botão **PEDALBOARD** no MI Playback, ou `MI Pedalboard` na lista de ações.
 - **Marcar:** ponha o cursor onde o patch muda e clique no preset. Clicar em cima de uma troca
@@ -181,6 +183,8 @@ o dongle, mesmo com as janelas fechadas.
 - **Comece cada música com uma troca.** Sem ela, o REAPER repete a última troca que vier antes na
   linha do tempo, mesmo de outra música.
 - Num loop que passa pelo começo de uma troca, o patch é mandado de novo a cada volta.
+- **Adiantar a troca de patch** (em AJUSTES, 40 ms): o patch sai antes do ponto marcado, para o som novo chegar na hora.
+  Os itens não saem do lugar. Uma troca colada no fim da música anterior não é adiantada, para não vazar nela.
 - **BPM** (no botão da saída) vem desligado: ao parar, o REAPER manda BPM 0 para o pedalboard.
 
 ## Como a transição é garantida
@@ -233,11 +237,13 @@ Sem essa saída nada muda no show. Se ela já foi usada e sumir, a checagem avis
 
 ```
 MI Playback Manager.lua   janela: laço principal, troca de projeto, comandos das ações
-Instalar no REAPER.lua    dentro do REAPER: registra as ações, confere extensões, oferece as preferências
+Instalar no REAPER.lua    dentro do REAPER: registra as ações, confere o ReaImGui e as preferências, abre a janela
 instalar-mac.command      instalador do Mac (copia, ajusta o reaper.ini com backup, abre o REAPER)
 instalar-windows.bat/.ps1 instalador do Windows (o .bat chama o .ps1; .ps1 em UTF-8 com BOM e CRLF)
 empacotar.sh              gera o zip de instalação a partir do último commit
 INSTALAR-*.md             passo a passo de instalação
+documentos/               guias em PDF com a identidade da banda (.html + guia.css; gerar.sh faz os PDFs)
+extensoes/                ReaImGui que vai no pacote (binários fora do git; empacotar.sh baixa e confere)
 acoes/                    ações avulsas para pedal/MIDI/atalho (usam lib/comando.lua)
 lib/motor.lua             transporte do show: GO, parada, loop, emenda, plano B, contas do set
 lib/regioes.lua           lê as regiões (GUID, nome, número) e acha a região de cada item

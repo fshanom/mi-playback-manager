@@ -168,7 +168,9 @@ function V.acertar(trocas)
     local function ate(pos) if pos > n.pos + JUNTO and pos < fim + JUNTO then fim, seguido = math.min(fim, pos), true end end
     for _, t in ipairs(trocas) do
       if not t.mudo then
-        ate(t.pos)
+        -- acaba antes de o patch sair: um deslize que passasse dali mexeria no patch novo
+        ate(t.pos - t.adianto > n.pos + JUNTO and t.pos - t.adianto or t.pos)
+        if t.pos > fim and t.pos - fim < P.MAX_ADIANTO / 1000 + JUNTO then seguido = true end
         if math.abs(t.pos - n.pos) < DEPOIS then com_patch = true end
       end
     end

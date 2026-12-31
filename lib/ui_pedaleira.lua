@@ -83,6 +83,8 @@ local function botao_reconectar()
   end
 end
 
+local adianto            -- ms, enquanto arrasta
+
 local function ajustes()
   if not ImGui.BeginPopup(ctx, 'ajustes') then return end
   rotulo('SAÍDA DO PEDALBOARD')
@@ -110,6 +112,19 @@ local function ajustes()
     end
     ImGui.EndCombo(ctx)
   end
+  rotulo('ADIANTAR A TROCA DE PATCH')
+  ImGui.SetNextItemWidth(ctx, 280)
+  local mexeu, ms = ImGui.SliderInt(ctx, '##adianto', adianto or P.dados.adianto, 0, P.MAX_ADIANTO, '%d ms', ImGui.SliderFlags_AlwaysClamp)
+  if mexeu then adianto = ms end
+  if ImGui.IsItemDeactivated(ctx) and adianto then
+    if adianto ~= P.dados.adianto then
+      P.dados.adianto = adianto
+      P.salvar()
+      P.acertar_trocas()
+    end
+    adianto = nil
+  end
+  dica('O patch sai este tanto antes do ponto marcado, para o som novo chegar na hora. A GP-200 leva uns 40 ms. Blocos, volume e knobs não mudam.')
   local mudou, bpm = ImGui.Checkbox(ctx, 'Mandar o BPM junto (para o delay)', P.dados.bpm)
   if mudou then
     P.dados.bpm = bpm

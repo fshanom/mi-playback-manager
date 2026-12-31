@@ -96,6 +96,9 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 - Medido no REAPER 7.66: o chase manda a última troca antes do ponto, mesmo de outra região, e no mesmo
   instante a que começa ali (a certa chega por último). Loop e parada no fim não vazam a vizinha.
   CC com valor diferente de 0 volta a 0 ao parar (por isso o BPM é opcional).
+- Adiantamento (`P.dados.adianto`, 40 ms, medido em 2026-12-30): `D_PLAY_OFFSET` só na PEDALBOARD, posto por `P.acertar_trocas`
+  junto com o MIDI. `t.adianto` é quanto cada troca sai antes: 0 se colada em outra música (o MIDI vai para dentro do item, senão
+  vaza no loop e na parada). Trecho de bloco, volume ou knob que acaba numa troca para antes de o patch sair.
 - Trocas gravadas no play entram na faixa na hora do clique, na posição ouvida (`GetPlayPosition`), sem encaixe.
   Medido no 7.66: o REAPER só repete o mesmo patch, no mesmo instante; desfazer tocando volta ao anterior.
   O pad age no apertar (`IsItemClicked`), não no soltar.
@@ -113,6 +116,11 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 - Trecho `<cc>:1` = contrário do patch de onde começa (`preset.mod`, lido no escaneamento; os blocos do patch
   foram conferidos na GP-200 dele em 2026-12-29). Ao parar, o REAPER manda 0 nos CCs: `E.vigiar` (nas duas
   janelas) devolve o módulo que o patch traz ligado.
+- Comando de módulo não se repete: um no começo do trecho e um 0,1 s depois de cada patch sair. Até 2026-12-30 ia a cada
+  0,25 s e o Filipe ouviu o som cortar com o PRE. No play, loop ou pulo no meio do trecho o patch apaga o efeito, e
+  `E.vigiar` manda de novo uma vez: precisa de uma das duas janelas aberta. Fora de trecho também: o "desliga" velho que o
+  REAPER reenvia (mesmo de outra música) apagava o DLY e o RVB que o patch traz ligados (2026-12-31), embora saia antes do
+  patch, com ou sem adiantamento (medido numa porta virtual). Só vai quando o velho difere do que vale ali.
 - `lib/valores.lua`: volume do patch pelo knob 3 (CC 20) e knobs 1 e 2 (CC 16 e 18). Nunca usar o CC 7: ao parar, o REAPER 7.66 manda 127 nele.
   No CC 20 ele manda 0, e `ao_parar` devolve o do patch. A expressão (CC 11) ficou de fora: a GP-200 reaplica a
   posição do pedal físico a cada patch, e o 0 ao parar mudaria o volume.
@@ -137,7 +145,13 @@ Contexto, testes e próximos passos em `INTEGRACAO-MI-SHOW.md`; protocolo em `PR
 - O código Lua roda no Windows: nada de caminho fixo do Mac (fontes procuradas nas pastas dos
   dois sistemas; atalho de salvar vem de `tema.atalho_salvar`).
 - Zip de instalação: `./empacotar.sh` (git archive: nomes UTF-8, `.command` executável,
-  sem testes/CLAUDE.md).
+  sem testes/CLAUDE.md). `./empacotar.sh <arquivo...>` leva esses arquivos como estão na pasta, sem commit.
+- O ReaImGui vai no pacote: além do binário em `UserPlugins`, precisa do `imgui.lua` em
+  `Scripts/ReaTeam Extensions/API` (sem ele o `require 'imgui'` falha). SHA256 em `extensoes/SHA256SUMS`.
+- O instalador se recusa a mexer num REAPER que já usa a extensão de outra pasta (o Mac de desenvolvimento).
+- Guias: `documentos/*.html` + `guia.css`; `documentos/gerar.sh` faz os PDFs pelo Chrome. Mudou uma tela, um botão
+  ou a versão que aparece neles? Refaça o print e os PDFs antes de empacotar.
+- A Avant Garde não tem `‹ › ← →` (aparece `?`): na tela, use `<`, `>` e palavras.
 
 ## Dados
 - Setlists em `ProjExtState('MI_PLAYBACK', 'dados')` (JSON) — vão junto no .RPP.
